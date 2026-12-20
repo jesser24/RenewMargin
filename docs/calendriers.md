@@ -13,6 +13,7 @@ python3 -m renewmargin examples/late.json --plan
 Première tentative J+60 00 h | Échecs 5 | Intervalle 24 h
 Succès J+65 00 h | Déploiement J+65 00 h
 ÉCHEC | Marge -24 h (retard de 24 h) | Seuil 48 h
+Validité minimale pour cette règle de départ — 67 jours
 Dernier départ possible pour le nombre d’échecs prévu — J+57
 Échecs tolérés à J+60 — 2
 Intervalle maximal entre tentatives — 9 h
@@ -22,6 +23,7 @@ Temps à gagner pour réussir le contrôle — 72 h
 
 Le plan fait varier un seul paramètre à la fois.
 
+- **Quelle durée de validité faut-il au minimum ?** Un départ fixe à J+60 demande 60 jours avant le premier essai, puis 5 jours de nouvelles tentatives et 2 jours de marge. Le total est de **67 jours**. Avec la règle des deux tiers, le premier essai se déplace avec l’échéance. Le dernier tiers doit contenir au moins 7 jours entiers, ce qui donne **21 jours** de validité minimale.
 - **Si cinq tentatives échouent**, quand faut-il commencer au plus tard ? Sur 64 jours, réservez 2 jours pour le seuil et 5 jours pour les nouvelles tentatives. Il reste 57 jours avant le premier essai. À J+57, le sixième essai réussit à J+62.
 - **Si le premier essai reste à J+60**, combien de tentatives peuvent échouer ? Après déduction du seuil, il reste 48 heures pour les nouvelles tentatives. Deux échecs quotidiens sont donc acceptables. Le troisième ferait tomber la marge à 24 heures.
 - **Si le départ à J+60 et les cinq échecs restent fixes**, quel intervalle choisir ? Répartissez les 48 heures disponibles entre les cinq intervalles. Avec des heures entières, le maximum est de **9 h**. Il reste alors 51 h de marge. À 10 h entre essais, la marge tombe à 46 h.

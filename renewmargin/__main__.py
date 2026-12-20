@@ -55,7 +55,9 @@ def _describe_plan(case: Scenario, limits: Plan) -> str:
     deployment = ("même un déploiement immédiat ne suffit pas"
                   if limits.max_deployment_hours is None
                   else f"{limits.max_deployment_hours} h")
-    return (f"Dernier départ possible pour le nombre d’échecs prévu — {start}\n"
+    unit = "jour" if limits.min_validity_days == 1 else "jours"
+    return (f"Validité minimale pour cette règle de départ — {limits.min_validity_days} {unit}\n"
+            f"Dernier départ possible pour le nombre d’échecs prévu — {start}\n"
             f"Échecs tolérés à J+{case.first_day} — {failures}\n"
             f"Intervalle maximal entre tentatives — {interval}\n"
             f"Durée maximale du déploiement — {deployment}\n"
@@ -214,7 +216,7 @@ def main(argv=None) -> int:
     parser.add_argument("--compare", action="store_true",
                         help="comparer aux deux tiers sans changer le verdict principal")
     parser.add_argument("--plan", action="store_true",
-                        help="calculer les limites de départ, d’échecs, d’intervalle et de déploiement")
+                        help="calculer la validité minimale et les limites du calendrier")
     parser.add_argument("--attempts", action="store_true",
                         help="montrer la marge si chaque essai réussissait (8 lignes maximum)")
     parser.add_argument("--also-days", metavar="JOURS", action="append",
