@@ -7,6 +7,7 @@ from pathlib import Path
 from .model import Scenario
 
 MAX_BYTES = 65536
+MAX_DIGITS = 18
 FIELDS = frozenset(field.name for field in fields(Scenario))
 
 
@@ -21,8 +22,8 @@ def _unique_pairs(pairs):
 
 
 def _integer(raw):
-    if len(raw.lstrip("-")) > 18:
-        raise ValueError("entier de plus de 18 chiffres")
+    if len(raw.lstrip("-")) > MAX_DIGITS:
+        raise ValueError(f"entier de plus de {MAX_DIGITS} chiffres")
     return int(raw)
 
 

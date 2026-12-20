@@ -82,6 +82,28 @@ class DurationTests(unittest.TestCase):
         self.assertEqual(run.stdout, "")
         self.assertIn("error", json.loads(run.stderr))
 
+    def test_bad_duration_identifies_position_across_options_without_echoing_input(self):
+        for token, reason in (("9" * 19, "18 chiffres"), ("000", "au moins un jour"),
+                              ("", "manquante"), ("45 ", "sans espaces"),
+                              ("synthetic\nextra", "chiffres"), ("090", "fichier"),
+                              ("064", "répétée dans la liste")):
+            with self.subTest(token=token):
+                run = run_case("control", "64,45", "--also-days", "30," + token, "--json")
+                self.assertEqual(run.returncode, 2)
+                self.assertFalse(run.stdout)
+                error = json.loads(run.stderr)["error"]
+                self.assertIn("--also-days, position 4", error)
+                self.assertIn(reason, error)
+                self.assertNotIn("synthetic", error)
+                self.assertEqual(len(error.splitlines()), 1)
+
+    def test_maximum_digit_count_is_accepted(self):
+        days = "9" * 18
+        run = run_case("adjusted", days, "--json")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(json.loads(run.stdout)["results"][1]["scenario"]["validity_days"],
+                         int(days))
+
     def test_many_durations_preserve_exact_json_and_order(self):
         days = list(range(101, 401)) + [60]
         run = run_case("control", ",".join(map(str, days)), "--compare", "--json",

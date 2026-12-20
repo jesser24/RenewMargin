@@ -9,7 +9,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from typing import TextIO
 
-from .config import load_scenario
+from .config import MAX_DIGITS, load_scenario
 from .model import Plan, Result, Scenario, attempts, plan, simulate
 
 
@@ -136,13 +136,23 @@ def _scenarios(base: Scenario, extra: list[str] | None) -> list[Scenario]:
     cases = [base]
     if extra is None:
         return cases
-    seen = {base.validity_days}
-    for token in ",".join(extra).split(","):
-        if not (token.isascii() and token.isdecimal() and len(token) <= 18):
-            raise ValueError("--also-days exige des entiers positifs séparés par des virgules")
+    seen = set()
+    tokens = (token for group in extra for token in group.split(","))
+    for position, token in enumerate(tokens, start=1):
+        location = f"--also-days, position {position}"
+        if not token:
+            raise ValueError(f"{location} — durée manquante")
+        if not (token.isascii() and token.isdecimal()):
+            raise ValueError(f"{location} — utilisez les chiffres de 0 à 9 sans espaces")
+        if len(token) > MAX_DIGITS:
+            raise ValueError(f"{location} — {MAX_DIGITS} chiffres au maximum")
         days = int(token)
+        if not days:
+            raise ValueError(f"{location} — indiquez au moins un jour")
+        if days == base.validity_days:
+            raise ValueError(f"{location} — durée déjà indiquée dans le fichier")
         if days in seen:
-            raise ValueError(f"durée répétée de {days} jours")
+            raise ValueError(f"{location} — durée répétée dans la liste")
         cases.append(replace(base, validity_days=days))
         seen.add(days)
     return cases
