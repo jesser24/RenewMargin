@@ -162,6 +162,18 @@ Cette commande renvoie **0**. Avec `--also-days`, le JSON contient un booléen g
 
 Utilisez des entiers strictement positifs séparés par des virgules sans espaces. Les options répétées se cumulent. Une durée répétée, y compris celle du fichier, ou une liste invalide produit le code **2** sans rapport partiel. Les rapports et les messages d’erreur sont encodés en UTF-8.
 
+### Conserver le rapport de plusieurs durées
+
+La commande valide toutes les durées avant de commencer à écrire. Elle produit ensuite les résultats un par un pour limiter la mémoire nécessaire. La sortie JSON reste un seul document. Attendez la fin de la commande et vérifiez son code de sortie avant de lire le fichier.
+
+Pour enregistrer les résultats dans un nouveau fichier sous Linux ou macOS, choisissez un nom disponible. La redirection `>` remplace le contenu d’un fichier existant dès le lancement de la commande.
+
+```sh
+python3 -m renewmargin examples/adjusted.json --also-days 90,45 --plan --json > rapport.json
+```
+
+Le code attendu est **0** et le tableau `results` contient trois éléments. Un code **1** donne aussi un rapport complet, avec au moins un calendrier refusé. Un code **2** signale une entrée invalide. Dans ce cas, le diagnostic est envoyé sur la sortie d’erreur et le fichier redirigé reste vide.
+
 ## Décrire un scénario
 
 Copiez [examples/late.json](examples/late.json) sous le nom `mon-scenario.json` à la racine du projet. Conservez les six champs obligatoires et adaptez leurs valeurs.
