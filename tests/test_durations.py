@@ -120,6 +120,9 @@ class DurationTests(unittest.TestCase):
                 self.total += len(text)
                 return len(text)
 
+            def flush(self):
+                pass
+
         days = ",".join(map(str, range(101, 401)))
         for flags in ([], ["--json"]):
             sink = Sink()

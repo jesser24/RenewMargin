@@ -1,6 +1,8 @@
 """Command line interface for python -m renewmargin."""
 
 import argparse
+from contextlib import suppress
+import errno
 import json
 import sys
 from dataclasses import asdict, replace
@@ -8,6 +10,9 @@ from pathlib import Path
 
 from .config import load_scenario
 from .model import Plan, Result, Scenario, attempts, plan, simulate
+
+
+OUTPUT_ERROR = 3
 
 
 def _when(hour: int) -> str:
@@ -177,7 +182,21 @@ def main(argv=None) -> int:
               file=sys.stderr)
         return 2
 
-    return 0 if _write_reports(cases, args) else 1
+    try:
+        if sys.stdout is None or getattr(sys.stdout, "closed", False):
+            raise OSError(errno.EBADF, "stdout unavailable")
+        passed = _write_reports(cases, args)
+        # A buffered stream can accept every write and fail only at flush.
+        sys.stdout.flush()
+    except OSError as exc:
+        message = "Écriture du rapport impossible"
+        if exc.errno == errno.ENOSPC:
+            message += " — espace insuffisant"
+        elif isinstance(exc, BrokenPipeError):
+            message += " — canal de sortie fermé"
+        print(json.dumps({"error": message}) if args.json else message, file=sys.stderr)
+        return OUTPUT_ERROR
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":
@@ -185,4 +204,10 @@ if __name__ == "__main__":
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
-    sys.exit(main())
+    status = main()
+    if status == OUTPUT_ERROR and sys.stdout is not None:
+        # Avoid a second flush at interpreter shutdown overriding the exit code.
+        # Only the standalone command owns the process stream.
+        with suppress(OSError):
+            sys.stdout.close()
+    sys.exit(status)
