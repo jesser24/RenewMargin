@@ -60,7 +60,7 @@ python3 -m renewmargin examples/adjusted.json --json
 | 1 | Marge insuffisante, nulle ou négative | Avancer le départ ou réduire les délais |
 | 2 | Erreur de paramètres, de lecture ou de format | Corriger l’entrée avant de relancer |
 
-Avec `--json`, une simulation écrit sur la sortie standard le scénario, les heures depuis l’émission (`first_hour`, `success_hour`, `deployed_hour`, `expiry_hour`), la marge signée `margin_hours`, le retard `late_hours` et le verdict booléen `passed`. La comparaison ajoute `two_thirds` et `gain_hours`. Avec `--json`, une erreur de fichier ou de syntaxe renvoie le code 2 et un seul objet JSON contenant la clé `error` sur la sortie d’erreur. La sortie standard reste vide. Sans cette option, une erreur de syntaxe affiche aussi la syntaxe attendue. L’option `--help` conserve une aide en texte lisible.
+Avec `--json`, une simulation écrit sur la sortie standard le scénario, les heures depuis l’émission (`first_hour`, `success_hour`, `deployed_hour`, `expiry_hour`), la marge signée `margin_hours`, le retard `late_hours` et le verdict booléen `passed`. La comparaison ajoute `two_thirds` et `gain_hours`. Avec `--json`, une erreur de fichier ou de syntaxe renvoie le code 2 et un seul objet JSON contenant la clé `error` sur la sortie d’erreur. La sortie standard reste vide. Sans cette option, une erreur d’arguments affiche aussi la syntaxe de la commande. L’option `--help` conserve une aide en texte lisible.
 
 ## Déterminer le dernier jour possible
 
@@ -126,7 +126,7 @@ Utilisez des entiers strictement positifs séparés par des virgules sans espace
 
 ## Décrire un scénario
 
-Copiez [examples/late.json](examples/late.json) puis modifiez les six champs obligatoires.
+Copiez [examples/late.json](examples/late.json) sous le nom `mon-scenario.json` à la racine du projet. Conservez les six champs obligatoires et adaptez leurs valeurs.
 
 ```json
 {
@@ -149,6 +149,15 @@ Copiez [examples/late.json](examples/late.json) puis modifiez les six champs obl
 | `minimum_hours` | Marge exigée en heures, au moins 0. Le seuil de 48 h est un choix de démonstration. |
 
 Utilisez un objet JSON UTF-8 de 64 Kio au maximum. Les nombres doivent être des entiers de 18 chiffres au plus. Les clés inconnues ou répétées, les booléens et les valeurs négatives sont refusés.
+
+### Corriger une erreur de saisie
+
+Lancez `python3 -m renewmargin mon-scenario.json --json`. Si la commande renvoie **2**, lisez le message dans `error`.
+
+- **JSON invalide** — La ligne et la colonne indiquent où le lecteur a détecté le problème. Si une virgule manque, vérifiez aussi la ligne précédente.
+- **Champ inconnu en position 2** — Vérifiez le nom du deuxième champ du fichier. Le premier champ porte le numéro 1. Le message évite de recopier une clé inconnue dans les journaux.
+- **Clé répétée** — Gardez une seule occurrence du champ indiqué. Le lecteur refuse de choisir entre deux valeurs.
+- **Fichier illisible en UTF-8** — Enregistrez le fichier en UTF-8, puis relancez la commande.
 
 ## Interpréter le calcul
 
@@ -177,7 +186,7 @@ Depuis la racine du dépôt, lancez le [contrôle de livraison](tools/check_rele
 python3 -I -S tools/check_release.py
 ```
 
-Sous PowerShell, utilisez `py -3 -I -S tools/check_release.py`. Le script exécute les tests, construit une archive portable dans un répertoire temporaire, puis compare ses réponses à celles du module source. Il contrôle les huit exemples en texte et en JSON, les codes de retour et les marges attendues. Il laisse le dossier `dist` intact.
+Sous PowerShell, utilisez `py -3 -I -S tools/check_release.py`. Le script exécute les tests, construit une archive portable dans un répertoire temporaire, puis compare ses réponses à celles du module source. Il contrôle les huit exemples du tableau en texte et en JSON, les codes de retour et les marges entières attendues. Les fichiers JSON supplémentaires dans `examples/` restent en dehors de ce contrôle. Il laisse le dossier `dist` intact.
 
 Un contrôle réussi renvoie le code **0** et écrit un objet JSON sur la sortie standard. Le champ `tests` contient le nombre de tests exécutés. Les champs `examples` et `comparisons` indiquent le nombre de scénarios et de comparaisons entre versions. Le contrôle exige au moins un test, sans test ignoré ni échec attendu. Les scénarios qui doivent être refusés font l’objet de tests ordinaires qui vérifient explicitement le code de refus.
 
