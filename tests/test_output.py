@@ -1,0 +1,120 @@
+"""Write a new report only after the whole scenario has been validated."""
+
+from contextlib import redirect_stderr, redirect_stdout
+import errno
+from io import StringIO
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from renewmargin.__main__ import main
+
+
+ROOT = Path(__file__).resolve().parents[1]
+VALID = ROOT / "examples/adjusted.json"
+LATE = ROOT / "examples/late.json"
+
+
+def command(*args):
+    return [sys.executable, "-S", "-m", "renewmargin", *args]
+
+
+def invoke(*args):
+    return subprocess.run(command(*args), cwd=ROOT, timeout=10, capture_output=True)
+
+
+class OutputTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.folder = Path(work.name)
+        self.file = self.folder / "rapport détaillé.json"
+
+    def test_file_matches_stdout_for_each_format_and_verdict(self):
+        for scenario, code in ((VALID, 0), (LATE, 1)):
+            for mode in ([], ["--json"]):
+                for durations in ([], ["--also-days", "90,45"]):
+                    args = [scenario, *mode, *durations, "--plan", "--attempts", "--compare"]
+                    with self.subTest(args=args):
+                        baseline = invoke(*args)
+                        saved = invoke(*args, "--output", self.file)
+                        self.assertEqual((baseline.returncode, saved.returncode), (code, code))
+                        self.assertFalse(saved.stdout or saved.stderr)
+                        self.assertEqual(self.file.read_bytes(), baseline.stdout)
+                        self.file.unlink()
+
+    def test_scenario_and_prior_reports_cannot_be_overwritten(self):
+        scenario = self.folder / "scenario.json"
+        scenario.write_bytes(VALID.read_bytes())
+        self.file.write_bytes(b"synthetic report")
+        for path in (scenario, self.file):
+            with self.subTest(path=path):
+                before = path.read_bytes()
+                run = invoke(scenario, "--output", path, "--json")
+                self.assertEqual(run.returncode, 3)
+                self.assertFalse(run.stdout)
+                self.assertIn("existe", json.loads(run.stderr)["error"])
+                self.assertEqual(path.read_bytes(), before)
+
+    def test_invalid_last_duration_and_invalid_scenario_create_nothing(self):
+        for args in ([VALID, "--also-days", "90,45,045"], [ROOT / "examples/invalid.json"]):
+            with self.subTest(args=args):
+                run = invoke(*args, "--output", self.file, "--json")
+                self.assertEqual(run.returncode, 2)
+                self.assertFalse(run.stdout)
+                self.assertIn("error", json.loads(run.stderr))
+                self.assertFalse(self.file.exists())
+
+    def test_empty_missing_or_repeated_option_is_rejected(self):
+        for args in (["--output="], ["--output"], ["--output", self.file, "--output", self.file]):
+            with self.subTest(args=args):
+                run = invoke(VALID, "--json", *args)
+                self.assertEqual(run.returncode, 2)
+                self.assertIn("--output", json.loads(run.stderr)["error"])
+                self.assertFalse(self.file.exists())
+
+    def test_missing_parent_does_not_disclose_path(self):
+        dest = self.folder / "synthetic" / "report"
+        run = invoke(VALID, "--output", dest, "--json")
+        self.assertEqual(run.returncode, 3)
+        self.assertFalse(run.stdout)
+        self.assertIn("dossier", json.loads(run.stderr)["error"])
+        self.assertNotIn(b"synthetic", run.stderr)
+        self.assertFalse(dest.parent.exists())
+
+    def test_file_output_does_not_require_stdout(self):
+        with redirect_stdout(None):
+            self.assertEqual(main([str(VALID), "--output", str(self.file)]), 0)
+        self.assertIn("Émission", self.file.read_text(encoding="utf-8"))
+
+    def test_close_failure_overrides_verdict(self):
+        class FullDisk(StringIO):
+            def __exit__(self, *exc):
+                super().__exit__(*exc)
+                raise OSError(errno.ENOSPC, "synthetic")
+
+        with patch("builtins.open", return_value=FullDisk()) as create, \
+                redirect_stderr(StringIO()) as err, redirect_stdout(StringIO()) as out:
+            self.assertEqual(main([str(LATE), "--json", "--output", str(self.file)]), 3)
+            create.assert_called_once_with(str(self.file), "x", encoding="utf-8")
+        self.assertFalse(out.getvalue())
+        self.assertIn("espace", json.loads(err.getvalue())["error"])
+
+    def test_concurrent_writers_leave_one_complete_report(self):
+        def start(case):
+            return subprocess.Popen(command(case, "--json", "--output", self.file),
+                                    cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+        with start(VALID) as a, start(LATE) as b:
+            results = [proc.communicate(timeout=10) for proc in (a, b)]
+            statuses = (a.returncode, b.returncode)
+        self.assertIn(statuses, ((0, 3), (3, 1)))
+        loser = statuses.index(3)
+        self.assertEqual(results[1 - loser], (b"", b""))
+        self.assertIn("existe", json.loads(results[loser][1])["error"])
+        winner = (VALID, LATE)[1 - loser]
+        self.assertEqual(self.file.read_bytes(), invoke(winner, "--json").stdout)

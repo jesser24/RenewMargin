@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Keep this independent of discovery so an incomplete archive cannot pass.
 REQUIRED_MODULES = frozenset({
     "test_attempts", "test_cli", "test_config", "test_diagnostics", "test_durations",
-    "test_model", "test_plan", "test_portable", "test_readme", "test_release",
+    "test_model", "test_output", "test_plan", "test_portable", "test_readme", "test_release",
 })
 # Expected process status and signed hours from the acceptance scenarios.
 EXPECTED = {

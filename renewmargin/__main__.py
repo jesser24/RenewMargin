@@ -7,6 +7,7 @@ import json
 import sys
 from dataclasses import asdict, replace
 from pathlib import Path
+from typing import TextIO
 
 from .config import load_scenario
 from .model import Plan, Result, Scenario, attempts, plan, simulate
@@ -107,26 +108,26 @@ def _render(case: Scenario, options: argparse.Namespace) -> str:
     return "\n".join(lines)
 
 
-def _write_reports(cases: list[Scenario], options: argparse.Namespace) -> bool:
+def _write_reports(cases: list[Scenario], options: argparse.Namespace, out: TextIO) -> bool:
     # Validate all inputs before this point. The sorted JSON envelope puts the
     # verdict first, so compute it cheaply without retaining rendered reports.
     accepted = sum(simulate(case).passed for case in cases)
     passed = accepted == len(cases)
     if len(cases) == 1:
-        print(_render(cases[0], options))
+        print(_render(cases[0], options), file=out)
     elif options.json:
-        sys.stdout.write('{"passed": ' + json.dumps(passed) + ', "results": [')
+        out.write('{"passed": ' + json.dumps(passed) + ', "results": [')
         for index, case in enumerate(cases):
             if index:
-                sys.stdout.write(", ")
-            sys.stdout.write(_render(case, options))
-        print("]}")
+                out.write(", ")
+            out.write(_render(case, options))
+        print("]}", file=out)
     else:
         for case in cases:
-            print(f"Validité de {case.validity_days} jours")
-            print(_render(case, options))
-            print()
-        print(f"Bilan — {accepted}/{len(cases)} calendriers acceptés")
+            print(f"Validité de {case.validity_days} jours", file=out)
+            print(_render(case, options), file=out)
+            print(file=out)
+        print(f"Bilan — {accepted}/{len(cases)} calendriers acceptés", file=out)
     return passed
 
 
@@ -174,11 +175,15 @@ class _Parser(argparse.ArgumentParser):
             option = exc.argument_name
             if option == "--also-days":
                 self.fail("--also-days attend une liste de durées, par exemple 64,45.")
+            if option == "--output":
+                self.fail("--output attend le nom d’un nouveau fichier.")
             if option in ("--json", "--compare", "--plan", "--attempts"):
                 self.fail(f"L’option {option} ne prend aucune valeur.")
             self.error()
         if extra:
             self.fail("Argument en trop ou option inconnue. Consultez --help.")
+        if args.output is not None and (len(args.output) != 1 or not args.output[0]):
+            self.fail("Indiquez un seul nom de fichier non vide avec --output.")
         return args
 
 
@@ -197,6 +202,8 @@ def main(argv=None) -> int:
                         help="montrer la marge si chaque essai réussissait (8 lignes maximum)")
     parser.add_argument("--also-days", metavar="JOURS", action="append",
                         help="tester aussi d’autres durées en jours, par exemple 64,45")
+    parser.add_argument("--output", metavar="FICHIER", action="append",
+                        help="enregistrer le rapport UTF-8 dans un nouveau fichier")
     args = parser.parse_command(argv)
     try:
         cases = _scenarios(load_scenario(args.scenario), args.also_days)
@@ -207,15 +214,26 @@ def main(argv=None) -> int:
         return 2
 
     try:
-        if sys.stdout is None or getattr(sys.stdout, "closed", False):
-            raise OSError(errno.EBADF, "stdout unavailable")
-        passed = _write_reports(cases, args)
-        # A buffered stream can accept every write and fail only at flush.
-        sys.stdout.flush()
+        if args.output:
+            # Exclusive creation after all validation. Never check existence then truncate.
+            with open(args.output[0], "x", encoding="utf-8") as out:
+                passed = _write_reports(cases, args, out)
+        else:
+            if sys.stdout is None or getattr(sys.stdout, "closed", False):
+                raise OSError(errno.EBADF, "stdout unavailable")
+            passed = _write_reports(cases, args, sys.stdout)
+            # A buffered stream can accept every write and fail only at flush.
+            sys.stdout.flush()
     except OSError as exc:
         message = "Écriture du rapport impossible"
         if exc.errno == errno.ENOSPC:
             message += " — espace insuffisant"
+        elif isinstance(exc, FileExistsError):
+            message += " — le fichier existe déjà, choisissez un autre nom"
+        elif isinstance(exc, FileNotFoundError):
+            message += " — dossier de destination introuvable"
+        elif isinstance(exc, PermissionError):
+            message += " — accès refusé"
         elif isinstance(exc, BrokenPipeError):
             message += " — canal de sortie fermé"
         print(json.dumps({"error": message}) if args.json else message, file=sys.stderr)
