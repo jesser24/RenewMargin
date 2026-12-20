@@ -79,8 +79,19 @@ def _scenarios(base: Scenario, extra: list[str] | None) -> list[Scenario]:
     return cases
 
 
+class _JsonParser(argparse.ArgumentParser):
+    """Use one JSON document on stderr, including for parser-level errors."""
+
+    def error(self, message):
+        self.exit(2, json.dumps({"error": message}) + "\n")
+
+
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # After the option terminator a file can literally be named --json.
+    options = argv[:argv.index("--")] if "--" in argv else argv
+    parser_class = _JsonParser if "--json" in options else argparse.ArgumentParser
+    parser = parser_class(
         description="Simuler un calendrier de renouvellement TLS hors ligne.",
         allow_abbrev=False,
     )
