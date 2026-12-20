@@ -18,7 +18,7 @@ Pour les sept entrées valides, le contrôle compare aussi le JSON à des valeur
 
 Le contrôle limite les imports des sous-processus de simulation au projet et à la bibliothèque standard. Il garde le mode de recherche sécurisé de Python actif et ignore les chemins de modules externes. Le chemin du dépôt doit pouvoir tenir dans une seule entrée de `PYTHONPATH`. Évitez les deux-points dans les noms de dossiers sous Linux et macOS et les points-virgules sous Windows.
 
-Les tests rejouent aussi les huit exemples avec le module et l’archive sous surveillance des événements Python `socket.*`. Une tentative détectée fait échouer le test, même si le programme intercepte l’erreur. Cette vérification couvre les appels signalés par Python. Le système d’exploitation peut appliquer des restrictions réseau supplémentaires.
+Les tests rejouent aussi les huit exemples avec le module et l’archive sous surveillance des événements Python `socket.*`. Ils vérifient dans les mêmes conditions que la comparaison détaillée de `late.json` donne un rapport identique à l’écran et dans un fichier créé avec `--output`. Une tentative détectée fait échouer le test, même si le programme intercepte l’erreur. Cette vérification couvre les appels signalés par Python. Le système d’exploitation peut appliquer des restrictions réseau supplémentaires.
 
 Un contrôle réussi renvoie le code **0** et écrit un objet JSON sur la sortie standard. Le champ `tests` contient le nombre de tests exécutés et `tests_by_module` donne leur répartition par module. Lisez séparément les trois compteurs suivants.
 

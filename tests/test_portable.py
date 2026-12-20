@@ -153,7 +153,23 @@ class PortableTests(unittest.TestCase):
         self.assertIn(b"socket.synthetic", run.stderr)
 
     def test_every_example_runs_without_socket_events(self):
+        demo = [ROOT / "examples/late.json", "--attempts", "--compare"]
+        baseline = None
         for target in (ROOT, self.archive):
+            with self.subTest(target=target.name, mode="text and saved report"):
+                shown = self.run_offline(target, *demo)
+                self.assertEqual(shown.returncode, 1, shown.stderr)
+                self.assertFalse(shown.stderr)
+                self.assertIn(b"Variation de marge +408 h", shown.stdout)
+                if baseline is None:
+                    baseline = shown.stdout
+                self.assertEqual(shown.stdout, baseline)
+                with tempfile.TemporaryDirectory(dir=self.work) as tmp:
+                    output = Path(tmp) / "comparison.txt"
+                    saved = self.run_offline(target, *demo, "--output", output)
+                    self.assertEqual(saved.returncode, 1, saved.stderr)
+                    self.assertFalse(saved.stdout or saved.stderr)
+                    self.assertEqual(output.read_bytes(), baseline)
             for name, (status, margin) in EXPECTED.items():
                 with self.subTest(target=target.name, example=name):
                     run = self.run_offline(
