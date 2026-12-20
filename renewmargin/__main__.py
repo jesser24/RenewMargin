@@ -147,22 +147,46 @@ def _scenarios(base: Scenario, extra: list[str] | None) -> list[Scenario]:
     return cases
 
 
-class _JsonParser(argparse.ArgumentParser):
-    """Use one JSON document on stderr, including for parser-level errors."""
+class _Parser(argparse.ArgumentParser):
+    """Keep raw argument values out of the terminal and machine-readable logs."""
 
-    def error(self, message):
-        self.exit(2, json.dumps({"error": message}) + "\n")
+    def __init__(self, *, json_errors: bool):
+        super().__init__(
+            prog="renewmargin", allow_abbrev=False, exit_on_error=False,
+            description="Simuler un calendrier de renouvellement TLS hors ligne.",
+        )
+        self.json_errors = json_errors
+
+    def fail(self, hint):
+        if self.json_errors:
+            self.exit(2, json.dumps({"error": hint}) + "\n")
+        self.print_usage(sys.stderr)
+        self.exit(2, f"Commande invalide — {hint}\n")
+
+    def error(self, message=None):
+        # argparse may include user-supplied values in its localized messages.
+        self.fail("Indiquez un seul fichier de scénario. Consultez --help pour les options.")
+
+    def parse_command(self, argv):
+        try:
+            args, extra = self.parse_known_args(argv)
+        except argparse.ArgumentError as exc:
+            option = exc.argument_name
+            if option == "--also-days":
+                self.fail("--also-days attend une liste de durées, par exemple 64,45.")
+            if option in ("--json", "--compare", "--plan", "--attempts"):
+                self.fail(f"L’option {option} ne prend aucune valeur.")
+            self.error()
+        if extra:
+            self.fail("Argument en trop ou option inconnue. Consultez --help.")
+        return args
 
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     # After the option terminator a file can literally be named --json.
     options = argv[:argv.index("--")] if "--" in argv else argv
-    parser_class = _JsonParser if "--json" in options else argparse.ArgumentParser
-    parser = parser_class(
-        description="Simuler un calendrier de renouvellement TLS hors ligne.",
-        allow_abbrev=False,
-    )
+    parser = _Parser(json_errors="--json" in options)
     parser.add_argument("scenario", type=Path, help="fichier JSON local")
     parser.add_argument("--json", action="store_true", help="sortie JSON")
     parser.add_argument("--compare", action="store_true",
@@ -173,7 +197,7 @@ def main(argv=None) -> int:
                         help="montrer la marge si chaque essai réussissait (8 lignes maximum)")
     parser.add_argument("--also-days", metavar="JOURS", action="append",
                         help="tester aussi d’autres durées en jours, par exemple 64,45")
-    args = parser.parse_args(argv)
+    args = parser.parse_command(argv)
     try:
         cases = _scenarios(load_scenario(args.scenario), args.also_days)
     except (ValueError, OSError) as exc:

@@ -130,3 +130,50 @@ class DiagnosticsTests(unittest.TestCase):
             with self.subTest(out=out), redirect_stderr(StringIO()) as err, redirect_stdout(out):
                 self.assertEqual(main([str(ROOT / VALID), "--json"]), 3)
                 self.assertIn("rapport", json.loads(err.getvalue())["error"])
+
+    def test_syntax_diagnostics_do_not_repeat_user_input(self):
+        for token in ("--unknown=synthetic\nextra\x1b[31m", "synthetic-second.json",
+                      "--plan=synthetic", "--unknown=synthetic" + "x" * 8000):
+            for flags in ([], ["--json"]):
+                with self.subTest(kind=token[:12], flags=flags):
+                    run = cli(VALID, *flags, token)
+                    self.assertEqual(run.returncode, 2)
+                    self.assertFalse(run.stdout)
+                    self.assertLess(len(run.stderr), 512)
+                    self.assertNotIn(b"synthetic", run.stderr)
+                    self.assertNotIn(b"\x1b", run.stderr)
+                    if flags:
+                        self.assertEqual(len(run.stderr.splitlines()), 1)
+                        self.assertEqual(set(json.loads(run.stderr)), {"error"})
+                    else:
+                        self.assertIn(b"renewmargin", run.stderr)
+                        self.assertIn(b"--also-days", run.stderr)
+
+    def test_french_suggestions_distinguish_syntax_errors(self):
+        for args, hint in (
+            ([], "fichier"),
+            ([VALID, "--also-days"], "--also-days"),
+            ([VALID, "--compare=yes"], "--compare"),
+            ([VALID, "second.json"], "en trop"),
+            ([VALID, "--typo"], "--help"),
+        ):
+            with self.subTest(args=args):
+                run = cli("--json", *args)
+                self.assertEqual(run.returncode, 2)
+                self.assertFalse(run.stdout)
+                self.assertIn(hint, json.loads(run.stderr)["error"])
+
+    def test_literal_json_filename_after_terminator(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "--json"
+            path.write_bytes((ROOT / VALID).read_bytes())
+            code = ("import sys; sys.path.insert(0,sys.argv[1]); "
+                    "from renewmargin.__main__ import main; "
+                    "sys.exit(main(['--', '--json']))")
+            run = subprocess.run([sys.executable, "-I", "-S", "-X", "utf8", "-c", code, ROOT],
+                                 cwd=tmp, timeout=10, capture_output=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertIn(b"Marge +384 h", run.stdout)
+            self.assertFalse(run.stderr)
