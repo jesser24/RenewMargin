@@ -62,3 +62,36 @@ class PlanTests(unittest.TestCase):
                     replace(case, failures=n)).passed), default=None)
                 self.assertEqual(limits.latest_start_day, latest)
                 self.assertEqual(limits.max_failures, most)
+
+    def test_expired_is_not_the_same_as_short_of_target(self):
+        self.assertEqual(simulate(BASE).late_hours, 24)
+        self.assertEqual(plan(BASE).shortfall_hours, 72)
+        self.assertIsNone(plan(BASE).max_deployment_hours)
+
+    def test_deployment_can_be_too_long_before_expiry(self):
+        case = replace(BASE, failures=0, deployment_hours=49)
+        self.assertEqual(simulate(case).late_hours, 0)
+        self.assertEqual(plan(case).shortfall_hours, 1)
+        self.assertEqual(plan(case).max_deployment_hours, 48)
+
+    def test_immediate_deployment_is_feasible_at_the_limit(self):
+        limits = plan(replace(BASE, failures=2))
+        self.assertEqual(limits.max_deployment_hours, 0)
+        self.assertEqual(limits.shortfall_hours, 0)
+
+    def test_zero_threshold_requires_one_hour_even_at_expiry(self):
+        limits = plan(Scenario(1, 0, 0, 1, 24, 0))
+        self.assertEqual(limits.max_deployment_hours, 23)
+        self.assertEqual(limits.shortfall_hours, 1)
+
+    def test_deployment_limit_holds_for_non_daily_intervals(self):
+        for day, failures, interval, threshold in product(
+                (0, 1, "two_thirds"), (0, 1, 3), (1, 7, 24), (0, 1, 12, 48)):
+            case = Scenario(3, day, failures, interval, 13, threshold)
+            with self.subTest(case=case):
+                limits = plan(case)
+                longest = max((h for h in range(73)
+                               if simulate(replace(case, deployment_hours=h)).passed),
+                              default=None)
+                self.assertEqual(limits.max_deployment_hours, longest)
+                self.assertEqual(limits.shortfall_hours == 0, simulate(case).passed)

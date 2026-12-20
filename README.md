@@ -75,14 +75,28 @@ Succès J+65 00 h | Déploiement J+65 00 h
 ÉCHEC | Marge -24 h (retard de 24 h) | Seuil 48 h
 Dernier départ possible pour le nombre d’échecs prévu — J+57
 Échecs tolérés à J+60 — 2
+Durée maximale du déploiement — même un déploiement immédiat ne suffit pas
+Temps à gagner pour réussir le contrôle — 72 h
 ```
 
-Les deux limites répondent à deux questions indépendantes.
+Le plan fait varier un seul paramètre à la fois.
 
 - **Si cinq tentatives échouent**, quand faut-il commencer au plus tard ? Sur 64 jours, réservez 2 jours pour le seuil et 5 jours pour les nouvelles tentatives. Il reste 57 jours avant le premier essai. À J+57, le sixième essai réussit à J+62.
 - **Si le premier essai reste à J+60**, combien de tentatives peuvent échouer ? Après déduction du seuil, il reste 48 heures pour les nouvelles tentatives. Deux échecs quotidiens sont donc acceptables. Le troisième ferait tomber la marge à 24 heures.
+- **Si le renouvellement réussit à J+65**, un déploiement immédiat suffit-il ? Le certificat a expiré depuis 24 h. Pour conserver 48 h de marge, il faut avancer la mise en service de **72 h**, jusqu’à J+62. Réduire uniquement le délai de déploiement ne suffit donc pas.
 
-Avec `--plan --json`, consultez `plan.latest_start_day` et `plan.max_failures`. La valeur `0` indique une limite réalisable, par exemple un succès impératif au premier essai. La valeur `null` signifie qu’aucune valeur admissible du paramètre ne suffit. Si la marge requise vaut zéro, le calcul réserve quand même une heure pour que le déploiement précède l’échéance.
+Avec `--plan --json`, l’objet `plan` fournit quatre valeurs.
+
+| Champ | Interprétation |
+| --- | --- |
+| `latest_start_day` | Dernier jour entier possible pour la première tentative |
+| `max_failures` | Nombre maximal d’échecs avant le premier succès |
+| `max_deployment_hours` | Durée totale maximale entre le succès et la mise en service |
+| `shortfall_hours` | Nombre d’heures à gagner pour réussir le contrôle, ou zéro si le scénario passe |
+
+Pour les trois limites, `0` reste réalisable et `null` indique qu’aucune valeur du paramètre ne suffit. Si le seuil vaut zéro, le calcul réserve une heure pour que le déploiement précède l’échéance.
+
+Pour distinguer le retard de la marge manquante, exécutez `python3 -m renewmargin examples/below.json --plan`. Le certificat est encore valide pendant 47 heures. Le déploiement dure 49 heures alors que le maximum est de 48 heures. Il faut donc gagner **1 heure** même si le retard à l’expiration est nul.
 
 L’option `--plan` ne change ni le fichier ni le code de sortie. Avec `--compare`, le plan porte uniquement sur le scénario d’origine.
 

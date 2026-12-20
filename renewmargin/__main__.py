@@ -40,8 +40,13 @@ def _describe_plan(case: Scenario, limits: Plan) -> str:
              else f"J+{limits.latest_start_day}")
     failures = ("même un succès immédiat ne suffit pas" if limits.max_failures is None
                 else str(limits.max_failures))
+    deployment = ("même un déploiement immédiat ne suffit pas"
+                  if limits.max_deployment_hours is None
+                  else f"{limits.max_deployment_hours} h")
     return (f"Dernier départ possible pour le nombre d’échecs prévu — {start}\n"
-            f"Échecs tolérés à J+{case.first_day} — {failures}")
+            f"Échecs tolérés à J+{case.first_day} — {failures}\n"
+            f"Durée maximale du déploiement — {deployment}\n"
+            f"Temps à gagner pour réussir le contrôle — {limits.shortfall_hours} h")
 
 
 def _evaluate(case: Scenario, include_plan: bool, compare: bool) -> tuple[dict, str]:
@@ -100,7 +105,7 @@ def main(argv=None) -> int:
     parser.add_argument("--compare", action="store_true",
                         help="comparer aux deux tiers sans changer le verdict principal")
     parser.add_argument("--plan", action="store_true",
-                        help="calculer le dernier départ et le nombre maximal d’échecs")
+                        help="calculer les limites de départ, d’échecs et de déploiement")
     parser.add_argument("--also-days", metavar="JOURS", action="append",
                         help="tester aussi d’autres durées en jours, par exemple 64,45")
     args = parser.parse_args(argv)

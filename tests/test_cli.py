@@ -97,7 +97,10 @@ runpy.run_module("renewmargin", run_name="__main__")
         run = invoke("late", "--plan", "--compare", "--json")
         self.assertEqual(run.returncode, 1)
         data = json.loads(run.stdout)
-        self.assertEqual(data["plan"], {"latest_start_day": 57, "max_failures": 2})
+        self.assertEqual(data["plan"], {
+            "latest_start_day": 57, "max_failures": 2,
+            "max_deployment_hours": None, "shortfall_hours": 72,
+        })
         self.assertEqual(data["gain_hours"], 408)
         self.assertFalse(data["passed"])
 
@@ -105,7 +108,10 @@ runpy.run_module("renewmargin", run_name="__main__")
         run = invoke("below", "--plan", "--json")
         self.assertEqual(run.returncode, 1)
         data = json.loads(run.stdout)
-        self.assertEqual(data["plan"], {"latest_start_day": 59, "max_failures": None})
+        self.assertEqual(data["plan"], {
+            "latest_start_day": 59, "max_failures": None,
+            "max_deployment_hours": 48, "shortfall_hours": 1,
+        })
 
     def test_plan_text_distinguishes_zero_from_infeasible(self):
         boundary = invoke("boundary", "--plan")
@@ -136,3 +142,26 @@ runpy.run_module("renewmargin", run_name="__main__")
                     self.assertIn("Entrée invalide", run.stderr)
                 else:
                     self.assertIn("Émission", run.stdout)
+
+    def test_plan_separates_expiry_from_threshold_and_delay(self):
+        for name, status, limit, missing in (
+            ("boundary", 0, "48 h", 0),
+            ("below", 1, "48 h", 1),
+            ("expiry", 1, "48 h", 48),
+            ("late", 1, "même un déploiement immédiat ne suffit pas", 72),
+            ("adjusted", 0, "336 h", 0),
+        ):
+            with self.subTest(case=name):
+                run = invoke(name, "--plan")
+                self.assertEqual(run.returncode, status)
+                text = run.stdout.decode()
+                self.assertIn(f"Durée maximale du déploiement — {limit}", text)
+                self.assertIn(f"Temps à gagner pour réussir le contrôle — {missing} h", text)
+
+    def test_duration_plan_tracks_each_original_schedule(self):
+        run = invoke("control", "--also-days", "64,45", "--compare", "--json", "--plan")
+        self.assertEqual(run.returncode, 1)
+        rows = json.loads(run.stdout)["results"]
+        self.assertEqual([r["plan"]["shortfall_hours"] for r in rows], [0, 72, 528])
+        self.assertEqual([r["plan"]["max_deployment_hours"] for r in rows], [552, None, None])
+        self.assertTrue(all(r["two_thirds"]["passed"] for r in rows))

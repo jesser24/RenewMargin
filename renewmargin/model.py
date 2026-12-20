@@ -62,14 +62,21 @@ class Plan:
 
     latest_start_day: int | None
     max_failures: int | None
+    max_deployment_hours: int | None
+    shortfall_hours: int
 
 
 def plan(case: Scenario) -> Plan:
     """Hold all other inputs fixed when solving for each limit."""
-    latest_success = case.validity_days * 24 - case.required_hours - case.deployment_hours
+    result = simulate(case)
+    latest_deployment = result.expiry_hour - case.required_hours
+    latest_success = latest_deployment - case.deployment_hours
     start_budget = latest_success - case.failures * case.interval_hours
-    retry_budget = latest_success - case.first_day * 24
+    retry_budget = latest_success - result.first_hour
+    deployment_budget = latest_deployment - result.success_hour
     return Plan(
         latest_start_day=start_budget // 24 if start_budget >= 0 else None,
         max_failures=retry_budget // case.interval_hours if retry_budget >= 0 else None,
+        max_deployment_hours=deployment_budget if deployment_budget >= 0 else None,
+        shortfall_hours=max(0, result.deployed_hour - latest_deployment),
     )
