@@ -15,6 +15,7 @@ Succès J+65 00 h | Déploiement J+65 00 h
 ÉCHEC | Marge -24 h (retard de 24 h) | Seuil 48 h
 Dernier départ possible pour le nombre d’échecs prévu — J+57
 Échecs tolérés à J+60 — 2
+Intervalle maximal entre tentatives — 9 h
 Durée maximale du déploiement — même un déploiement immédiat ne suffit pas
 Temps à gagner pour réussir le contrôle — 72 h
 ```
@@ -23,6 +24,7 @@ Le plan fait varier un seul paramètre à la fois.
 
 - **Si cinq tentatives échouent**, quand faut-il commencer au plus tard ? Sur 64 jours, réservez 2 jours pour le seuil et 5 jours pour les nouvelles tentatives. Il reste 57 jours avant le premier essai. À J+57, le sixième essai réussit à J+62.
 - **Si le premier essai reste à J+60**, combien de tentatives peuvent échouer ? Après déduction du seuil, il reste 48 heures pour les nouvelles tentatives. Deux échecs quotidiens sont donc acceptables. Le troisième ferait tomber la marge à 24 heures.
+- **Si le départ à J+60 et les cinq échecs restent fixes**, quel intervalle choisir ? Répartissez les 48 heures disponibles entre les cinq intervalles. Avec des heures entières, le maximum est de **9 h**. Il reste alors 51 h de marge. À 10 h entre essais, la marge tombe à 46 h.
 - **Si le renouvellement réussit à J+65**, un déploiement immédiat suffit-il ? Le certificat a expiré depuis 24 h. Pour conserver 48 h de marge, il faut avancer la mise en service de **72 h**, jusqu’à J+62. Réduire uniquement le délai de déploiement ne suffit donc pas.
 
 Avec `--plan --json`, l’objet `plan` fournit cinq valeurs.

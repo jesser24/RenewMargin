@@ -125,8 +125,15 @@ runpy.run_module("renewmargin", run_name="__main__")
         boundary = invoke("boundary", "--plan")
         self.assertEqual(boundary.returncode, 0)
         self.assertIn("Échecs tolérés à J+60 — 0", boundary.stdout.decode())
+        self.assertIn("Intervalle maximal entre tentatives — sans effet", boundary.stdout.decode())
         below = invoke("below", "--plan")
         self.assertIn("même un succès immédiat", below.stdout.decode())
+        self.assertIn("sans effet", below.stdout.decode())
+        multi = invoke("control", "--also-days", "64,45", "--plan")
+        self.assertEqual(multi.returncode, 1)
+        intervals = [line.split(" — ")[1] for line in multi.stdout.decode().splitlines()
+                     if line.startswith("Intervalle maximal entre tentatives — ")]
+        self.assertEqual(intervals, ["134 h", "9 h", "impossible même avec un essai par heure"])
 
     def test_plan_rejects_invalid_input(self):
         run = invoke("invalid", "--plan", "--json")
