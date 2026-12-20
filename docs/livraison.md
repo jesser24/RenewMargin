@@ -1,0 +1,61 @@
+# Vérifier et transporter RenewMargin
+
+Depuis la racine du [projet](../README.md), exécutez les commandes ci-dessous. Sous PowerShell, remplacez `python3` par `py -3`.
+
+## Vérifier une livraison en intégration continue
+
+Lancez le [contrôle de livraison](../tools/check_release.py) avec la bibliothèque standard de Python.
+
+```sh
+python3 -I -S tools/check_release.py
+```
+
+Sous PowerShell, utilisez `py -3 -I -S tools/check_release.py`. Le script exécute les tests et construit une archive portable dans un répertoire temporaire. Il laisse le dossier `dist` intact.
+
+Pour chacun des huit exemples du README, le script vérifie la sortie texte par défaut puis le rapport détaillé obtenu avec `--json --compare --plan --attempts`. Il vérifie la marge signée, le verdict et le code de retour attendus ou, pour une entrée invalide, le diagnostic. Il exécute chaque commande deux fois avec le module et deux fois avec l’archive. Les deux flux doivent être identiques à l’octet près et le code de retour doit rester le même. Les fichiers JSON supplémentaires dans `examples/` restent en dehors de ce contrôle.
+
+Le contrôle limite les imports des sous-processus de simulation au projet et à la bibliothèque standard. Il garde le mode de recherche sécurisé de Python actif et ignore les chemins de modules externes. Le chemin du dépôt doit pouvoir tenir dans une seule entrée de `PYTHONPATH`. Évitez les deux-points dans les noms de dossiers sous Linux et macOS et les points-virgules sous Windows.
+
+Les tests rejouent aussi les huit exemples avec le module et l’archive sous surveillance des événements Python `socket.*`. Une tentative détectée fait échouer le test, même si le programme intercepte l’erreur. Cette vérification couvre les appels signalés par Python. Le système d’exploitation peut appliquer des restrictions réseau supplémentaires.
+
+Un contrôle réussi renvoie le code **0** et écrit un objet JSON sur la sortie standard. Le champ `tests` contient le nombre de tests exécutés et `tests_by_module` donne leur répartition par module. Lisez séparément les trois compteurs suivants.
+
+| Champ | Valeur attendue | Ce que le script vérifie |
+|---|---:|---|
+| `examples` | 8 | Scénarios de référence, y compris l’entrée invalide |
+| `comparisons` | 16 | Accord entre le module et l’archive pour chaque scénario dans les deux formats |
+| `repeat_checks` | 32 | Résultat inchangé à la seconde exécution dans chaque format et chaque version |
+
+Chaque module de la liste `REQUIRED_MODULES` doit avoir exécuté au moins un test. Le contrôle refuse les tests ignorés, les échecs attendus et les totaux incohérents. Par exemple, si le message signale `No tests ran in: test_model`, vérifiez que `tests/test_model.py` est présent et contient des tests reconnus par `unittest`. Des tests supplémentaires dans un autre fichier ne compensent pas un module manquant. Les scénarios qui doivent être refusés font l’objet de tests ordinaires qui vérifient explicitement le code de refus.
+
+Un échec renvoie **1** avec `ok` à `false` et une indication dans `error`. Les journaux des tests vont sur la sortie d’erreur. Pour conserver le résultat dans un pipeline, redirigez uniquement la sortie standard et laissez le pipeline vérifier le code de retour.
+
+Le contrôle valide le comportement du logiciel. Par exemple, il attend que `late.json` soit refusé avec 24 heures de retard. Pour valider le calendrier de votre équipe, ajoutez ensuite une étape distincte qui exécute `python3 -m renewmargin mon-scenario.json --json` avec votre fichier de paramètres.
+
+## Utiliser RenewMargin depuis un autre dossier
+
+Pour emporter l’outil dans un autre projet sans installer de paquet, construisez une archive Python à partir de la racine du dépôt. Python reste nécessaire sur la machine qui exécute le fichier.
+
+Sous Linux ou macOS, lancez ces deux commandes.
+
+```sh
+python3 tools/build_zipapp.py
+python3 dist/renewmargin.pyz examples/adjusted.json --plan
+```
+
+Sous Windows, utilisez PowerShell.
+
+```powershell
+py -3 tools/build_zipapp.py
+py -3 dist/renewmargin.pyz examples/adjusted.json --plan
+```
+
+L’exemple doit indiquer une marge de **+384 h** et un dernier départ possible à **J+57**. Le dossier `dist` est créé dans le répertoire courant. Une nouvelle construction réussie remplace la version précédente de `dist/renewmargin.pyz`.
+
+Copiez seulement `renewmargin.pyz` et le scénario JSON de votre choix dans un nouveau dossier. Si vous avez copié `adjusted.json`, ouvrez un terminal dans ce dossier et lancez la commande suivante.
+
+```sh
+python3 renewmargin.pyz adjusted.json --also-days 90,45 --json
+```
+
+Le résultat doit contenir trois marges de 384, 600 et 240 heures, dans cet ordre. Sous Windows, remplacez `python3` par `py -3`. Les chemins relatifs des scénarios partent du dossier courant. Le fichier portable contient uniquement le lanceur et les quatre modules Python de RenewMargin. Les données restent dans le fichier JSON séparé.

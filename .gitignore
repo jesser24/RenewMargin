@@ -3,3 +3,7 @@ __pycache__/
 .venv/
 .coverage
 dist/
+
+# Local copies created by the walkthrough
+/mon-scenario.json
+/rapport.json

@@ -1,0 +1,93 @@
+# Comparer des calendriers de renouvellement
+
+Depuis la racine du [projet](../README.md), exécutez les commandes ci-dessous. Sous PowerShell, remplacez `python3` par `py -3`.
+
+## Déterminer le dernier jour possible
+
+```sh
+python3 -m renewmargin examples/late.json --plan
+```
+
+```text
+Émission J+0 | Échéance J+64 00 h
+Première tentative J+60 00 h | Échecs 5 | Intervalle 24 h
+Succès J+65 00 h | Déploiement J+65 00 h
+ÉCHEC | Marge -24 h (retard de 24 h) | Seuil 48 h
+Dernier départ possible pour le nombre d’échecs prévu — J+57
+Échecs tolérés à J+60 — 2
+Durée maximale du déploiement — même un déploiement immédiat ne suffit pas
+Temps à gagner pour réussir le contrôle — 72 h
+```
+
+Le plan fait varier un seul paramètre à la fois.
+
+- **Si cinq tentatives échouent**, quand faut-il commencer au plus tard ? Sur 64 jours, réservez 2 jours pour le seuil et 5 jours pour les nouvelles tentatives. Il reste 57 jours avant le premier essai. À J+57, le sixième essai réussit à J+62.
+- **Si le premier essai reste à J+60**, combien de tentatives peuvent échouer ? Après déduction du seuil, il reste 48 heures pour les nouvelles tentatives. Deux échecs quotidiens sont donc acceptables. Le troisième ferait tomber la marge à 24 heures.
+- **Si le renouvellement réussit à J+65**, un déploiement immédiat suffit-il ? Le certificat a expiré depuis 24 h. Pour conserver 48 h de marge, il faut avancer la mise en service de **72 h**, jusqu’à J+62. Réduire uniquement le délai de déploiement ne suffit donc pas.
+
+Avec `--plan --json`, l’objet `plan` fournit quatre valeurs.
+
+| Champ | Interprétation |
+| --- | --- |
+| `latest_start_day` | Dernier jour entier possible pour la première tentative |
+| `max_failures` | Nombre maximal d’échecs avant le premier succès |
+| `max_deployment_hours` | Durée totale maximale entre le succès et la mise en service |
+| `shortfall_hours` | Nombre d’heures à gagner pour réussir le contrôle, ou zéro si le scénario passe |
+
+Pour les trois limites, `0` reste réalisable et `null` indique qu’aucune valeur du paramètre ne suffit. Si le seuil vaut zéro, le calcul réserve une heure pour que le déploiement précède l’échéance.
+
+Pour distinguer le retard de la marge manquante, exécutez `python3 -m renewmargin examples/below.json --plan`. Le certificat est encore valide pendant 47 heures. Le déploiement dure 49 heures alors que le maximum est de 48 heures. Il faut donc gagner **1 heure** même si le retard à l’expiration est nul.
+
+L’option `--plan` ne change ni le fichier ni le code de sortie. Avec `--compare`, le plan porte uniquement sur le scénario d’origine.
+
+## Repérer la dernière tentative qui aurait suffi
+
+```sh
+python3 -m renewmargin examples/late.json --attempts
+```
+
+```text
+Émission J+0 | Échéance J+64 00 h
+Première tentative J+60 00 h | Échecs 5 | Intervalle 24 h
+Succès J+65 00 h | Déploiement J+65 00 h
+ÉCHEC | Marge -24 h (retard de 24 h) | Seuil 48 h
+Essai | Heure | Résultat simulé | Marge si succès | Contrôle si succès
+1 | J+60 00 h | échec | +96 h | accepté
+2 | J+61 00 h | échec | +72 h | accepté
+3 | J+62 00 h | échec | +48 h | accepté
+4 | J+63 00 h | échec | +24 h | refusé
+5 | J+64 00 h | échec | +0 h | refusé
+6 | J+65 00 h | succès | -24 h | refusé
+```
+
+La troisième tentative échoue à J+62. Si elle avait réussi, le déploiement immédiat aurait laissé exactement les 48 heures exigées. À J+63, même un succès n’aurait laissé que 24 heures. Le sixième essai réussit à J+65 et le calendrier est refusé avec le code **1**.
+
+La colonne « Résultat simulé » décrit ce qui arrive dans le scénario. Les deux dernières colonnes indiquent ce qui se passerait si le renouvellement réussissait à cette tentative, en conservant le délai de déploiement du fichier. Pour les longues séries, la commande affiche les trois premiers et les trois derniers essais, ainsi que les deux essais de part et d’autre du seuil lorsque celui-ci est franchi. Elle indique les lignes omises et affiche au plus huit essais par calendrier.
+
+Avec `--attempts --json`, le tableau `attempts` contient le numéro à partir de 1 (`number`), l’heure depuis l’émission (`hour`), le succès simulé (`succeeded`), la marge après déploiement si cet essai réussissait (`margin_if_success_hours`) et le verdict correspondant (`would_pass`). Le champ `omitted_attempts` compte les essais omis. Avec `--compare`, le calendrier alternatif dispose de son propre tableau dans `two_thirds`. Avec `--also-days`, chaque durée dispose de ses propres résultats.
+
+## Rejouer le même incident sur plusieurs durées
+
+Le fichier [control.json](../examples/control.json) décrit une validité de 90 jours avec cinq échecs quotidiens et un seuil de 48 heures. Pour vérifier ce qui se passerait avec 64 et 45 jours, conservez ce fichier et lancez la commande suivante.
+
+```sh
+python3 -m renewmargin examples/control.json --also-days 64,45 --compare
+```
+
+| Validité | Marge en partant à J+60 | Départ aux deux tiers | Marge aux deux tiers |
+| --- | ---: | ---: | ---: |
+| 90 jours | +600 h | J+60 | +600 h |
+| 64 jours | −24 h | J+43 | +384 h |
+| 45 jours | −480 h | J+30 | +240 h |
+
+La commande renvoie **1** car seul le calendrier de 90 jours passe à J+60. Pour 45 jours de validité, le premier essai à J+60 survient déjà après l’échéance. Le simulateur continue jusqu’à J+65 pour mesurer le retard. Pour valider la règle des deux tiers sur les trois durées, partez du scénario corrigé de 64 jours.
+
+```sh
+python3 -m renewmargin examples/adjusted.json --also-days 90,45 --json
+```
+
+Cette commande renvoie **0**. Avec `--also-days`, le JSON contient un booléen global `passed` et un tableau `results`. Le premier résultat correspond toujours au fichier, suivi des durées supplémentaires dans l’ordre saisi. Chaque entrée reprend le format habituel, y compris les résultats de `--compare` ou de `--plan` si demandés. Seuls les verdicts de la règle de départ du fichier déterminent le code de sortie.
+
+Utilisez des entiers strictement positifs séparés par des virgules sans espaces. Les options répétées se cumulent. Une durée répétée, y compris celle du fichier, ou une liste invalide produit le code **2** sans rapport partiel. Les rapports et les messages d’erreur sont encodés en UTF-8.
+
+Pour conserver ces résultats, consultez le [guide des rapports](rapports.md).

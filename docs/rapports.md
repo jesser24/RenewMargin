@@ -1,0 +1,61 @@
+# Lire un rapport et corriger une erreur
+
+Depuis la racine du [projet](../README.md), exécutez les commandes ci-dessous. Sous PowerShell, remplacez `python3` par `py -3`.
+
+## Lire le résultat JSON
+
+```sh
+python3 -m renewmargin examples/late.json --compare --json
+```
+
+Le code de retour est **1**. Le rapport décrit le calendrier initial et l’alternative. Les heures sont comptées depuis l’émission à J+0.
+
+| Champ | Valeur de l’exemple | Signification |
+|---|---:|---|
+| `first_hour` | 1440 | Première tentative à J+60 |
+| `success_hour` | 1560 | Succès à J+65 |
+| `deployed_hour` | 1560 | Mise en service immédiate |
+| `expiry_hour` | 1536 | Échéance à J+64 |
+| `margin_hours` | −24 | Marge signée à la mise en service |
+| `late_hours` | 24 | Retard après expiration, nul si la marge est positive ou nulle |
+| `passed` | `false` | Verdict qui détermine le code de retour |
+| `two_thirds.margin_hours` | +384 | Marge avec une première tentative à J+43 |
+| `two_thirds.passed` | `true` | Verdict du calendrier alternatif |
+| `gain_hours` | +408 | Écart entre la marge alternative et la marge initiale |
+
+L’objet `scenario` contient les six paramètres d’entrée. L’option `--compare` ajoute `two_thirds` et `gain_hours`. Pour retrouver les limites de départ et le détail des tentatives, consultez le [guide des calendriers](calendriers.md).
+
+## Conserver le rapport de plusieurs durées
+
+Utilisez `--output` pour enregistrer un rapport sans écraser un fichier existant. La commande valide le scénario et toutes les durées avant de créer le fichier. Elle écrit les résultats un par un en UTF-8. Le rapport JSON reste un seul document. Le dossier de destination doit exister.
+
+```sh
+python3 -m renewmargin examples/adjusted.json --also-days 90,45 --plan --json --output rapport.json
+```
+
+Sous PowerShell, vérifiez `$LASTEXITCODE` dès la fin de la commande. Sous Linux ou macOS, utilisez `echo $?`. Avec un nom disponible, l’exemple renvoie **0** et laisse la sortie standard vide. Ouvrez `rapport.json` dans le dossier courant. Le tableau `results` donne les marges **+384 h, +600 h et +240 h** dans cet ordre. Retirez `--json` et choisissez un autre nom pour obtenir un rapport texte.
+
+Attendez la fin de la commande avant de lire le fichier. Seuls les codes **0** et **1** indiquent un rapport complet. Le code **1** signale au moins un calendrier refusé. Un code **2** signale une entrée invalide et ne crée aucun rapport.
+
+Le code **3** indique un échec d’écriture. Si le nom est déjà pris, le fichier existant reste intact. Choisissez un autre nom. Si le disque est plein, un nouveau fichier peut être incomplet. Écartez ce résultat. Avec `--json`, lisez la clé `error` sur la sortie d’erreur pour identifier le problème.
+
+Sans `--output`, le rapport est envoyé sur la sortie standard. Dans un pipeline, la fermeture prématurée du lecteur peut aussi produire le code **3**. Évitez de combiner `--output` et une redirection `>`. Le terminal peut vider le fichier redirigé avant même de démarrer Python.
+
+## Corriger une erreur de commande
+
+Consultez `python3 -m renewmargin --help` pour retrouver les options. Les erreurs de syntaxe indiquent la correction attendue sans recopier les arguments inconnus dans les journaux.
+
+- **Argument en trop ou option inconnue** — Donnez un seul fichier JSON et écrivez chaque option en entier.
+- **Option sans valeur** — Écrivez `--plan` seul. Pour désactiver le plan, retirez cette option.
+- **Liste de durées manquante** — Ajoutez les jours après `--also-days`, par exemple `--also-days 64,45`.
+
+Si le nom du fichier commence par un tiret, placez `--` juste avant ce nom. Par exemple, `python3 -m renewmargin --json -- -scenario.json` demande un rapport JSON pour un fichier nommé `-scenario.json`. Les options se placent avant le séparateur.
+
+## Corriger une erreur de saisie
+
+Copiez [late.json](../examples/late.json) sous le nom `mon-scenario.json` à la racine du projet et adaptez ses valeurs. Lancez `python3 -m renewmargin mon-scenario.json --json`. Si la commande renvoie **2**, lisez le message dans `error`.
+
+- **JSON invalide** — La ligne et la colonne indiquent où le lecteur a détecté le problème. Si une virgule manque, vérifiez aussi la ligne précédente.
+- **Champ inconnu en position 2** — Vérifiez le nom du deuxième champ du fichier. Le premier champ porte le numéro 1. Le message évite de recopier une clé inconnue dans les journaux.
+- **Clé répétée** — Gardez une seule occurrence du champ indiqué. Le lecteur refuse de choisir entre deux valeurs.
+- **Fichier illisible en UTF-8** — Enregistrez le fichier en UTF-8, puis relancez la commande.
