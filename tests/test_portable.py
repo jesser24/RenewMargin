@@ -141,3 +141,21 @@ class PortableTests(unittest.TestCase):
             self.assertEqual(run.returncode, 3, run.stderr)
             errors.append(json.loads(run.stderr)["error"])
         self.assertEqual(errors[0], errors[1])
+
+    def test_syntax_errors_match_across_distributions(self):
+        for args in (["--json"], ["--also-days"], ["--unknown=synthetic\nextra"],
+                     ["--json", "--attempts=synthetic"]):
+            with self.subTest(args=args):
+                scenario = [] if args == ["--json"] else [ROOT / "examples/adjusted.json"]
+                errors = []
+                for launcher in (["-S", "-m", "renewmargin"], ["-I", "-S", self.archive]):
+                    run = subprocess.run(
+                        [sys.executable, *launcher, *scenario, *args], cwd=ROOT, timeout=10,
+                        capture_output=True,
+                    )
+                    self.assertEqual(run.returncode, 2)
+                    self.assertFalse(run.stdout)
+                    self.assertTrue(run.stderr)
+                    self.assertNotIn(b"synthetic", run.stderr)
+                    errors.append(run.stderr)
+                self.assertEqual(errors[0], errors[1])
