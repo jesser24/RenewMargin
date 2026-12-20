@@ -1,6 +1,7 @@
 """Produce a portable, deterministic Python archive in the current directory."""
 
 from pathlib import Path
+import sys
 from tempfile import NamedTemporaryFile
 from zipfile import ZipFile, ZipInfo
 
@@ -39,5 +40,18 @@ def build() -> Path:
     return destination
 
 
-if __name__ == "__main__":
+def main(argv):
+    usage = "Usage: build_zipapp.py [-h | --help]"
+    if argv in (["-h"], ["--help"]):
+        print(usage)
+        print("With no arguments, build or replace dist/renewmargin.pyz in the current directory.")
+        return 0
+    if argv:
+        print(usage, file=sys.stderr)
+        return 2
     print(build())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

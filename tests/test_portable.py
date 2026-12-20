@@ -39,10 +39,29 @@ class PortableTests(unittest.TestCase):
                 "renewmargin/model.py", "renewmargin/config.py",
             ])
 
-    def test_repeatable_build(self):
+    def test_only_a_no_argument_build_replaces_the_archive(self):
         before = self.archive.read_bytes()
         self.build()
         self.assertEqual(self.archive.read_bytes(), before)
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "dist" / "renewmargin.pyz"
+            for existing in (False, True):
+                if existing:
+                    target.parent.mkdir()
+                    target.write_bytes(b"previous build")
+                for args, status in ((["-h"], 0), (["--help"], 0), (["--help", "extra"], 2),
+                                     (["--output", "synthetic.pyz"], 2)):
+                    with self.subTest(existing=existing, args=args):
+                        run = subprocess.run([sys.executable, "-I", "-S", BUILDER, *args],
+                                             cwd=tmp, capture_output=True, timeout=10)
+                        self.assertEqual(run.returncode, status)
+                        self.assertIn(b"Usage:", run.stderr if status else run.stdout)
+                        self.assertFalse(run.stdout if status else run.stderr)
+                        self.assertNotIn(b"synthetic", run.stderr)
+                        if existing:
+                            self.assertEqual(target.read_bytes(), b"previous build")
+                        else:
+                            self.assertFalse(target.parent.exists())
 
     def test_zip_entry_ignores_host_defaults(self):
         def dos_entry(name):

@@ -54,6 +54,8 @@ py -3 dist/renewmargin.pyz examples/adjusted.json --plan
 
 L’exemple doit indiquer une marge de **+384 h** et un dernier départ possible à **J+57**. Le dossier `dist` est créé dans le répertoire courant. Une nouvelle construction réussie remplace la version précédente de `dist/renewmargin.pyz`.
 
+Pour consulter l’aide sans créer ni remplacer l’archive, lancez `python3 tools/build_zipapp.py --help`. Le script construit l’archive uniquement sans argument. Une option inconnue ou un nom de destination produit le code **2** et laisse les fichiers intacts.
+
 Copiez seulement `renewmargin.pyz` et le scénario JSON de votre choix dans un nouveau dossier. Si vous avez copié `adjusted.json`, ouvrez un terminal dans ce dossier et lancez la commande suivante.
 
 ```sh
