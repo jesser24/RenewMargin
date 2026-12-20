@@ -69,23 +69,38 @@ def check_examples(folder):
     return checks
 
 
+def run_tests():
+    if not any((ROOT / "tests").glob("test_*.py")):
+        raise CheckError("No test modules found")
+    suite = subprocess.run(
+        [sys.executable, "-I", "-S", ROOT / "tools/run_tests.py"],
+        cwd=ROOT, timeout=180, stdout=subprocess.PIPE,
+    )
+    if suite.returncode:
+        raise CheckError("Unit tests failed")
+    counts = json.loads(suite.stdout)
+    keys = ("tests", "skipped", "expected_failures")
+    if not isinstance(counts, dict) or any(
+        type(counts.get(k)) is not int or counts[k] < 0 for k in keys
+    ):
+        raise CheckError("Invalid test summary")
+    if not counts["tests"]:
+        raise CheckError("No tests ran")
+    if counts["skipped"] or counts["expected_failures"]:
+        raise CheckError(f"Skipped tests: {counts['skipped']}, "
+                         f"expected failures: {counts['expected_failures']}")
+    return counts["tests"]
+
+
 def main():
     try:
-        if not any((ROOT / "tests").glob("test_*.py")):
-            raise CheckError("No test modules found")
-        # Keep test logs separate from the machine-readable summary.
-        suite = subprocess.run(
-            [sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests"],
-            cwd=ROOT, timeout=180, stdout=sys.stderr,
-        )
-        if suite.returncode:
-            raise CheckError("Unit tests failed")
+        tests = run_tests()
         with tempfile.TemporaryDirectory() as tmp:
             count = check_examples(Path(tmp))
     except (CheckError, OSError, subprocess.TimeoutExpired, ValueError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))
         return 1
-    print(json.dumps({"ok": True, "examples": len(EXPECTED), "comparisons": count}))
+    print(json.dumps({"ok": True, "tests": tests, "examples": len(EXPECTED), "comparisons": count}))
     return 0
 
 

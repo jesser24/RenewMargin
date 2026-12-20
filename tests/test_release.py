@@ -74,3 +74,30 @@ class ReleaseTests(TestCase):
                 redirect_stdout(log):
             self.assertEqual(gate.main(), 1)
         self.assertIn("No test modules", json.loads(log.getvalue())["error"])
+
+    def test_incomplete_or_invalid_counts_stop_release(self):
+        for summary in (
+            {"tests": 0, "skipped": 0, "expected_failures": 0},
+            {"tests": 2, "skipped": 1, "expected_failures": 0},
+            {"tests": 2, "skipped": 0, "expected_failures": 1},
+            {"tests": True, "skipped": 0, "expected_failures": 0},
+            {"tests": 2, "skipped": -1, "expected_failures": 0},
+            {"tests": 2},
+            [],
+        ):
+            with self.subTest(summary=summary), patch.object(
+                    gate.subprocess, "run", return_value=result(0, json.dumps(summary))
+            ), patch.object(gate, "check_examples") as build, redirect_stdout(StringIO()) as log:
+                self.assertEqual(gate.main(), 1)
+                self.assertIs(json.loads(log.getvalue())["ok"], False)
+                build.assert_not_called()
+
+    def test_success_reports_measured_count(self):
+        summary = {"tests": 17, "skipped": 0, "expected_failures": 0}
+        with patch.object(gate.subprocess, "run", return_value=result(0, json.dumps(summary))), \
+                patch.object(gate, "check_examples", return_value=16), \
+                redirect_stdout(StringIO()) as log:
+            self.assertEqual(gate.main(), 0)
+            self.assertEqual(json.loads(log.getvalue()), {
+                "ok": True, "tests": 17, "examples": 8, "comparisons": 16,
+            })
