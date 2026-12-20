@@ -71,8 +71,9 @@ python3 -m renewmargin examples/adjusted.json --json
 | 0 | Marge strictement positive et au moins égale au seuil | Accepter le calendrier |
 | 1 | Marge insuffisante, nulle ou négative | Avancer le départ ou réduire les délais |
 | 2 | Erreur de paramètres, de lecture ou de format | Corriger l’entrée avant de relancer |
+| 3 | Échec d’écriture du rapport | Écarter le rapport incomplet, vérifier la destination puis relancer |
 
-Avec `--json`, une simulation écrit sur la sortie standard le scénario, les heures depuis l’émission (`first_hour`, `success_hour`, `deployed_hour`, `expiry_hour`), la marge signée `margin_hours`, le retard `late_hours` et le verdict booléen `passed`. La comparaison ajoute `two_thirds` et `gain_hours`. Avec `--json`, une erreur de fichier ou de syntaxe renvoie le code 2 et un seul objet JSON contenant la clé `error` sur la sortie d’erreur. La sortie standard reste vide. Sans cette option, une erreur d’arguments affiche aussi la syntaxe de la commande. L’option `--help` conserve une aide en texte lisible.
+Avec `--json`, une simulation écrit sur la sortie standard le scénario, les heures depuis l’émission (`first_hour`, `success_hour`, `deployed_hour`, `expiry_hour`), la marge signée `margin_hours`, le retard `late_hours` et le verdict booléen `passed`. La comparaison ajoute `two_thirds` et `gain_hours`. Avec `--json`, une erreur de lecture du scénario ou de syntaxe renvoie le code 2 et un seul objet JSON contenant la clé `error` sur la sortie d’erreur. La sortie standard reste vide. Sans cette option, une erreur d’arguments affiche aussi la syntaxe de la commande. L’option `--help` conserve une aide en texte lisible.
 
 ## Déterminer le dernier jour possible
 
@@ -173,6 +174,10 @@ python3 -m renewmargin examples/adjusted.json --also-days 90,45 --plan --json > 
 ```
 
 Le code attendu est **0** et le tableau `results` contient trois éléments. Un code **1** donne aussi un rapport complet, avec au moins un calendrier refusé. Un code **2** signale une entrée invalide. Dans ce cas, le diagnostic est envoyé sur la sortie d’erreur et le fichier redirigé reste vide.
+
+Le code **3** indique que l’écriture du rapport a échoué. Vérifiez l’espace disponible ou, dans un pipeline, que la commande suivante lit encore la sortie. Avec `--json`, la sortie d’erreur contient un objet avec la clé `error`. La sortie standard peut déjà contenir une partie du rapport. Écartez cette copie et relancez la commande après correction.
+
+Pour automatiser la lecture, acceptez uniquement les codes **0** et **1** avant de décoder le JSON. Vérifiez ensuite `passed` pour décider si le calendrier convient. Une redirection refusée par le terminal avant le lancement de Python relève du terminal et peut produire un autre code.
 
 ## Décrire un scénario
 
