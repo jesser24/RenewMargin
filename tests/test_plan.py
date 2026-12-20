@@ -119,4 +119,5 @@ class PlanTests(unittest.TestCase):
                                if simulate(replace(case, deployment_hours=h)).passed),
                               default=None)
                 self.assertEqual(limits.max_deployment_hours, longest)
-                self.assertEqual(limits.shortfall_hours == 0, simulate(case).passed)
+                expected = max(0, case.required_hours - simulate(case).margin_hours)
+                self.assertEqual(limits.shortfall_hours, expected)

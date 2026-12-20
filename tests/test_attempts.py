@@ -48,6 +48,12 @@ class AttemptTests(unittest.TestCase):
                     self.assertLessEqual(len(rows), 8)
                     self.assertEqual(numbers[0], 1)
                     self.assertEqual(numbers[-1], failures + 1)
+                    # Check even the omitted attempts to find the actual transition.
+                    passing = [n for n in range(failures + 1)
+                               if simulate(replace(case, failures=n)).passed]
+                    if passing and passing[-1] < failures:
+                        self.assertIn(passing[-1] + 1, numbers)
+                        self.assertIn(passing[-1] + 2, numbers)
                     for row in rows:
                         result = simulate(replace(case, failures=row.number - 1))
                         self.assertEqual(row.succeeded, row.number == failures + 1)

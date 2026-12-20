@@ -78,14 +78,22 @@ def _min_validity_days(case: Scenario) -> int:
     return 3 * days_needed
 
 
+def _retry_budget(case: Scenario) -> int:
+    """Hours available for retries after reserving deployment and margin."""
+    remaining = (case.validity_days - case.first_day) * 24
+    return remaining - case.deployment_hours - case.required_hours
+
+
+def _failure_limit(hours: int, interval: int) -> int | None:
+    return hours // interval if hours >= 0 else None
+
+
 def plan(case: Scenario) -> Plan:
     """Hold all other inputs fixed when solving for each limit."""
-    result = simulate(case)
-    latest_deployment = result.expiry_hour - case.required_hours
-    latest_success = latest_deployment - case.deployment_hours
-    start_budget = latest_success - case.failures * case.interval_hours
-    retry_budget = latest_success - result.first_hour
-    deployment_budget = latest_deployment - result.success_hour
+    retry_budget = _retry_budget(case)
+    slack = retry_budget - case.failures * case.interval_hours
+    start_budget = case.first_day * 24 + slack
+    deployment_budget = case.deployment_hours + slack
     # There is no interval before the first attempt. Each retry takes at
     # least one whole hour, even if the remaining budget is positive.
     interval = None
@@ -93,9 +101,9 @@ def plan(case: Scenario) -> Plan:
         interval = retry_budget // case.failures
     return Plan(
         latest_start_day=start_budget // 24 if start_budget >= 0 else None,
-        max_failures=retry_budget // case.interval_hours if retry_budget >= 0 else None,
+        max_failures=_failure_limit(retry_budget, case.interval_hours),
         max_deployment_hours=deployment_budget if deployment_budget >= 0 else None,
-        shortfall_hours=max(0, result.deployed_hour - latest_deployment),
+        shortfall_hours=max(0, -slack),
         max_interval_hours=interval,
         min_validity_days=_min_validity_days(case),
     )
@@ -118,14 +126,16 @@ def attempts(case: Scenario) -> tuple[Attempt, ...]:
     last = case.failures
     indices = set(range(min(3, last + 1)))
     indices.update(range(max(0, last - 2), last + 1))
-    cutoff = plan(case).max_failures
+    cutoff = _failure_limit(_retry_budget(case), case.interval_hours)
     if cutoff is not None and cutoff < last:
         indices.update((cutoff, cutoff + 1))
 
+    first = case.first_day * 24
+    latest_success = case.validity_days * 24 - case.deployment_hours
+    required = case.required_hours
     rows = []
     for index in sorted(indices):
-        hour = case.first_day * 24 + index * case.interval_hours
-        margin = case.validity_days * 24 - hour - case.deployment_hours
-        rows.append(Attempt(index + 1, hour, index == last, margin,
-                            margin >= case.required_hours))
+        hour = first + index * case.interval_hours
+        margin = latest_success - hour
+        rows.append(Attempt(index + 1, hour, index == last, margin, margin >= required))
     return tuple(rows)
