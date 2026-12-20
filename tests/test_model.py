@@ -63,3 +63,13 @@ class ScheduleTests(unittest.TestCase):
     def test_negative_deployment_invalid(self):
         with self.assertRaises(ValueError):
             replace(BASE, deployment_hours=-1)
+
+    def test_expired_before_first_attempt(self):
+        result = simulate(replace(BASE, first_attempt=66, failures=0))
+        self.assertEqual(result.late_hours, 48)
+        self.assertFalse(result.passed)
+
+    def test_zero_threshold_still_requires_time(self):
+        result = simulate(replace(BASE, failures=0, deployment_hours=95, minimum_hours=0))
+        self.assertEqual(result.margin_hours, 1)
+        self.assertTrue(result.passed)

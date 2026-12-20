@@ -69,3 +69,24 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(run.returncode, 2)
         self.assertEqual(run.stdout, b"")
         self.assertIn("error", json.loads(run.stderr))
+
+    def test_comparison_text(self):
+        run = invoke("late", "--compare")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn(b"Variation de marge +408 h", run.stdout)
+
+    def test_offline_demo(self):
+        script = """
+import runpy
+import sys
+def deny_network(event, args):
+    if event.startswith("socket."):
+        raise AssertionError(event)
+sys.addaudithook(deny_network)
+sys.argv = ["renewmargin", "examples/adjusted.json", "--json", "--compare"]
+runpy.run_module("renewmargin", run_name="__main__")
+"""
+        run = subprocess.run([sys.executable, "-S", "-c", script], cwd=ROOT,
+                             capture_output=True, timeout=10)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(json.loads(run.stdout)["gain_hours"], 0)
