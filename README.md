@@ -4,9 +4,18 @@ Combien de temps reste-t-il pour déployer un certificat TLS si cinq tentatives 
 
 Pour une validité de 64 jours et une tentative quotidienne dès J+60, cinq échecs repoussent le déploiement à J+65. En avançant la première tentative à J+43, le même incident laisse 16 jours de marge.
 
+![Après cinq échecs quotidiens, le départ à J+60 conduit à un déploiement à J+65, un jour après expiration. Le départ à J+43 laisse 16 jours de marge.](docs/calendriers.png)
+
 ## Démarrage en deux minutes
 
-Utilisez Python 3.12 ou 3.13 et la bibliothèque standard. Décompressez l’archive et ouvrez un terminal dans le dossier `RenewMargin` qui contient ce README. Aucune installation de paquet ni connexion réseau n’est nécessaire. Depuis un clone Git, placez-vous également à la racine du dépôt.
+Utilisez Python 3.12 ou 3.13. La bibliothèque standard suffit. Pour obtenir le projet avec Git, ouvrez un terminal et lancez les deux commandes suivantes.
+
+```console
+git clone https://github.com/jesser24/RenewMargin.git
+cd RenewMargin
+```
+
+Si vous utilisez une archive ZIP, décompressez-la et ouvrez un terminal dans le dossier qui contient ce README et les répertoires `renewmargin`, `examples` et `tests`. Une fois les fichiers disponibles, le simulateur et les tests fonctionnent hors ligne.
 
 Sous Linux ou macOS, lancez le test complet puis un exemple qui doit réussir.
 
