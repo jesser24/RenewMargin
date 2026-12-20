@@ -205,6 +205,16 @@ Copiez [examples/late.json](examples/late.json) sous le nom `mon-scenario.json` 
 
 Utilisez un objet JSON UTF-8 de 64 Kio au maximum. Les nombres doivent être des entiers de 18 chiffres au plus. Les clés inconnues ou répétées, les booléens et les valeurs négatives sont refusés.
 
+### Corriger une erreur de commande
+
+Consultez `python3 -m renewmargin --help` pour retrouver les options. Les erreurs de syntaxe indiquent la correction attendue sans recopier les arguments inconnus dans les journaux.
+
+- **Argument en trop ou option inconnue** — Donnez un seul fichier JSON et écrivez chaque option en entier.
+- **Option sans valeur** — Écrivez `--plan` seul. Pour désactiver le plan, retirez cette option.
+- **Liste de durées manquante** — Ajoutez les jours après `--also-days`, par exemple `--also-days 64,45`.
+
+Si le nom du fichier commence par un tiret, placez `--` juste avant ce nom. Par exemple, `python3 -m renewmargin --json -- -scenario.json` demande un rapport JSON pour un fichier nommé `-scenario.json`. Les options se placent avant le séparateur.
+
 ### Corriger une erreur de saisie
 
 Lancez `python3 -m renewmargin mon-scenario.json --json`. Si la commande renvoie **2**, lisez le message dans `error`.
