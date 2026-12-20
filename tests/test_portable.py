@@ -101,6 +101,21 @@ class PortableTests(unittest.TestCase):
                     self.assertEqual(portable.stdout, source.stdout)
                     self.assertEqual(portable.stderr, source.stderr)
 
+    def test_relative_output_preserves_existing_file_outside_checkout(self):
+        destination = self.work / "rapport final.json"
+        command = [sys.executable, "-I", "-S", self.archive, ROOT / "examples/late.json",
+                   "--json", "--compare", "--output", destination.name]
+        run = subprocess.run(command, cwd=self.work, capture_output=True, timeout=10)
+        self.assertEqual(run.returncode, 1)
+        self.assertFalse(run.stdout or run.stderr)
+        before = destination.read_bytes()
+        self.assertEqual(json.loads(before)["gain_hours"], 408)
+        again = subprocess.run(command, cwd=self.work, capture_output=True, timeout=10)
+        self.assertEqual(again.returncode, 3)
+        self.assertFalse(again.stdout)
+        self.assertIn("existe", json.loads(again.stderr)["error"])
+        self.assertEqual(destination.read_bytes(), before)
+
     def run_offline(self, target, *args):
         return subprocess.run(
             [sys.executable, "-I", "-S", ROOT / "tests/check_offline.py", target, *args],
