@@ -21,7 +21,7 @@ CASES = {
 
 def invoke(name, *options):
     return subprocess.run(
-        [sys.executable, "-X", "utf8", "-m", "renewmargin",
+        [sys.executable, "-S", "-X", "utf8", "-m", "renewmargin",
          f"examples/{name}.json", *options],
         cwd=ROOT, capture_output=True, timeout=10,
     )
@@ -138,7 +138,7 @@ runpy.run_module("renewmargin", run_name="__main__")
         for name, status in (("adjusted", 0), ("late", 1), ("invalid", 2)):
             with self.subTest(case=name):
                 run = subprocess.run(
-                    [sys.executable, "-m", "renewmargin", f"examples/{name}.json"],
+                    [sys.executable, "-S", "-m", "renewmargin", f"examples/{name}.json"],
                     cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8",
                     env={**os.environ, "PYTHONIOENCODING": "ascii"},
                 )

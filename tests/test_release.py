@@ -3,7 +3,11 @@
 from contextlib import redirect_stdout
 from io import StringIO
 import json
+import os
+from pathlib import Path
 from subprocess import CompletedProcess, TimeoutExpired
+import sys
+import tempfile
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -15,6 +19,34 @@ def result(code, out=b"", err=b""):
 
 
 class ReleaseTests(TestCase):
+    def test_import_root_cannot_expand_into_several_paths(self):
+        with patch.object(gate, "ROOT", Path("one" + os.pathsep + "two")), \
+                self.assertRaisesRegex(gate.CheckError, "Move the checkout"):
+            gate.child_environment()
+
+    def test_source_has_explicit_import_root_even_outside_checkout(self):
+        with tempfile.TemporaryDirectory(prefix="other checkout ") as tmp:
+            (Path(tmp) / "renewmargin.py").write_text("raise SystemExit(99)\n", encoding="utf-8")
+            with patch.dict(os.environ, PYTHONPATH=tmp, PYTHONSAFEPATH="1"):
+                run = gate.execute(
+                    [sys.executable, "-S", "-m", "renewmargin",
+                     gate.ROOT / "examples/adjusted.json", "--json"], Path(tmp)
+                )
+                self.assertEqual(os.environ["PYTHONPATH"], tmp)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertEqual(json.loads(run.stdout)["margin_hours"], 384)
+
+    def test_test_runner_passes_only_project_imports_to_nested_commands(self):
+        summary = {"tests": 1, "skipped": 0, "expected_failures": 0}
+        with patch.dict(os.environ, PYTHONPATH="external", PYTHONHOME="other", PYTHONVERBOSE="1"), \
+                patch.object(gate.subprocess, "run", return_value=result(0, json.dumps(summary))) as call:
+            gate.run_tests()
+        env = call.call_args.kwargs["env"]
+        self.assertEqual(env["PYTHONPATH"], str(gate.ROOT))
+        self.assertEqual(env["PYTHONSAFEPATH"], "1")
+        self.assertNotIn("PYTHONHOME", env)
+        self.assertNotIn("PYTHONVERBOSE", env)
+
     def test_accepts_expected_negative_scenario(self):
         gate.check_response("late", result(1, b'{"passed":false,"margin_hours":-24}'), True)
 

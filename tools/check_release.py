@@ -1,6 +1,7 @@
 """Offline release check. Send progress to stderr and a JSON summary to stdout."""
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -25,8 +26,19 @@ class CheckError(Exception):
     """The build or one of its examples violates the release contract."""
 
 
+def child_environment():
+    """Keep nested python -m calls on the checkout under test."""
+    root = str(ROOT)
+    if os.pathsep in root:
+        raise CheckError(f"Move the checkout to a path without {os.pathsep!r}")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    env.update(PYTHONPATH=root, PYTHONSAFEPATH="1")
+    return env
+
+
 def execute(command, cwd):
-    return subprocess.run(command, cwd=cwd, timeout=30, capture_output=True)
+    return subprocess.run(command, cwd=cwd, timeout=30, capture_output=True,
+                          env=child_environment())
 
 
 def check_response(name, run, as_json):
@@ -77,7 +89,7 @@ def run_tests():
         raise CheckError("No test modules found")
     suite = subprocess.run(
         [sys.executable, "-I", "-S", ROOT / "tools/run_tests.py"],
-        cwd=ROOT, timeout=180, stdout=subprocess.PIPE,
+        cwd=ROOT, timeout=180, stdout=subprocess.PIPE, env=child_environment(),
     )
     if suite.returncode:
         raise CheckError("Unit tests failed")

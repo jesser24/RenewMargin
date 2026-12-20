@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def run_case(name, days, *options):
     return subprocess.run(
-        [sys.executable, "-X", "utf8", "-m", "renewmargin",
+        [sys.executable, "-S", "-X", "utf8", "-m", "renewmargin",
          f"examples/{name}.json", "--also-days", days, *options],
         cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8",
     )

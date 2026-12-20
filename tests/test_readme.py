@@ -26,7 +26,7 @@ class ReadmeTests(unittest.TestCase):
             with self.subTest(option=option):
                 self.assertIn(f"python3 -m renewmargin examples/late.json {option}", GUIDE)
                 run = subprocess.run(
-                    [sys.executable, "-X", "utf8", "-m", "renewmargin",
+                    [sys.executable, "-S", "-X", "utf8", "-m", "renewmargin",
                      "examples/late.json", option],
                     cwd=ROOT, capture_output=True, encoding="utf-8", timeout=10,
                 )
@@ -41,7 +41,7 @@ class ReadmeTests(unittest.TestCase):
                 args = [f"examples/{name}.json", "--also-days", days, flag]
                 self.assertIn("python3 -m renewmargin " + " ".join(args), GUIDE)
                 run = subprocess.run(
-                    [sys.executable, "-m", "renewmargin", *args],
+                    [sys.executable, "-S", "-m", "renewmargin", *args],
                     cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8",
                 )
                 self.assertEqual(run.returncode, code)
