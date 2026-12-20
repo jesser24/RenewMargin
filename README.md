@@ -60,7 +60,7 @@ python3 -m renewmargin examples/adjusted.json --json
 | 1 | Marge insuffisante, nulle ou négative | Avancer le départ ou réduire les délais |
 | 2 | Erreur de paramètres, de lecture ou de format | Corriger l’entrée avant de relancer |
 
-Avec `--json`, une simulation écrit sur la sortie standard le scénario, les heures depuis l’émission (`first_hour`, `success_hour`, `deployed_hour`, `expiry_hour`), la marge signée `margin_hours`, le retard `late_hours` et le verdict booléen `passed`. La comparaison ajoute `two_thirds` et `gain_hours`. Une erreur de fichier produit un objet `error` sur la sortie d’erreur. Une erreur de syntaxe de la commande affiche l’aide d’utilisation.
+Avec `--json`, une simulation écrit sur la sortie standard le scénario, les heures depuis l’émission (`first_hour`, `success_hour`, `deployed_hour`, `expiry_hour`), la marge signée `margin_hours`, le retard `late_hours` et le verdict booléen `passed`. La comparaison ajoute `two_thirds` et `gain_hours`. Avec `--json`, une erreur de fichier ou de syntaxe renvoie le code 2 et un seul objet JSON contenant la clé `error` sur la sortie d’erreur. La sortie standard reste vide. Sans cette option, une erreur de syntaxe affiche aussi la syntaxe attendue. L’option `--help` conserve une aide en texte lisible.
 
 ## Déterminer le dernier jour possible
 
@@ -154,6 +154,20 @@ La simulation continue après l’échéance afin de quantifier le retard. Une m
 | `below.json` | Succès à J+60, déploiement de 49 h | +47 h | 1 |
 | `expiry.json` | Déploiement à l’échéance | 0 h | 1 |
 | `invalid.json` | Délai négatif | Sans objet | 2 |
+
+## Vérifier une livraison en intégration continue
+
+Depuis la racine du dépôt, lancez le [contrôle de livraison](tools/check_release.py) avec la bibliothèque standard de Python.
+
+```sh
+python3 -I -S tools/check_release.py
+```
+
+Sous PowerShell, utilisez `py -3 -I -S tools/check_release.py`. Le script exécute les tests, construit une archive portable dans un répertoire temporaire, puis compare ses réponses à celles du module source. Il contrôle les huit exemples en texte et en JSON, les codes de retour et les marges attendues. Il laisse le dossier `dist` intact.
+
+Un contrôle réussi renvoie le code **0** et écrit `{"ok": true, "examples": 8, "comparisons": 16}` sur la sortie standard. Un échec renvoie **1** avec `ok` à `false` et une indication dans `error`. Les journaux des tests vont sur la sortie d’erreur. Pour conserver le résultat dans un pipeline, redirigez uniquement la sortie standard et laissez le pipeline vérifier le code de retour.
+
+Le contrôle valide le comportement du logiciel. Par exemple, il attend que `late.json` soit refusé avec 24 heures de retard. Pour valider le calendrier de votre équipe, ajoutez ensuite une étape distincte qui exécute `python3 -m renewmargin mon-scenario.json --json` avec votre fichier de paramètres.
 
 ## Utiliser RenewMargin depuis un autre dossier
 
