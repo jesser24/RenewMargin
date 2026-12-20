@@ -26,6 +26,18 @@ py -3 -m renewmargin examples/adjusted.json
 
 La suite doit afficher `OK`. La dernière ligne de l’exemple doit indiquer `OK | Marge +384 h | Seuil 48 h`. Une erreur `No module named renewmargin` indique généralement que le terminal se trouve hors de la racine du projet.
 
+### Si Python ne trouve pas le module en environnement isolé
+
+La commande `python3 -m renewmargin` suppose que Python peut importer le code du dossier courant. Si votre environnement définit `PYTHONSAFEPATH`, gardez ce réglage et utilisez la version portable. Depuis la racine du projet, vérifiez la livraison, construisez l’archive puis lancez le même exemple.
+
+```sh
+python3 -I -S tools/check_release.py
+python3 -I -S tools/build_zipapp.py
+python3 -I -S dist/renewmargin.pyz examples/adjusted.json
+```
+
+La dernière ligne doit à nouveau indiquer une marge de **+384 h**. Pour les exemples suivants, remplacez `python3 -m renewmargin` par `python3 -I -S dist/renewmargin.pyz` et conservez les arguments. Sous PowerShell, utilisez `py -3` à la place de `python3`.
+
 ## Reproduire le retard puis comparer les calendriers
 
 ```sh
@@ -187,6 +199,10 @@ python3 -I -S tools/check_release.py
 ```
 
 Sous PowerShell, utilisez `py -3 -I -S tools/check_release.py`. Le script exécute les tests, construit une archive portable dans un répertoire temporaire, puis compare ses réponses à celles du module source. Il contrôle les huit exemples du tableau en texte et en JSON, les codes de retour et les marges entières attendues. Les fichiers JSON supplémentaires dans `examples/` restent en dehors de ce contrôle. Il laisse le dossier `dist` intact.
+
+Le contrôle limite les imports des sous-processus de simulation au projet et à la bibliothèque standard. Il garde le mode de recherche sécurisé de Python actif et ignore les chemins de modules externes. Le chemin du dépôt doit pouvoir tenir dans une seule entrée de `PYTHONPATH`. Évitez les deux-points dans les noms de dossiers sous Linux et macOS et les points-virgules sous Windows.
+
+Les tests rejouent aussi les huit exemples avec le module et l’archive sous surveillance des événements Python `socket.*`. Une tentative détectée fait échouer le test, même si le programme intercepte l’erreur. Cette vérification couvre les appels signalés par Python. Le système d’exploitation peut appliquer des restrictions réseau supplémentaires.
 
 Un contrôle réussi renvoie le code **0** et écrit un objet JSON sur la sortie standard. Le champ `tests` contient le nombre de tests exécutés. Les champs `examples` et `comparisons` indiquent le nombre de scénarios et de comparaisons entre versions. Le contrôle exige au moins un test, sans test ignoré ni échec attendu. Les scénarios qui doivent être refusés font l’objet de tests ordinaires qui vérifient explicitement le code de refus.
 
