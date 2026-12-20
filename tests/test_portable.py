@@ -71,3 +71,20 @@ class PortableTests(unittest.TestCase):
                     self.assertEqual(source.returncode, status)
                     self.assertEqual(portable.stdout, source.stdout)
                     self.assertEqual(portable.stderr, source.stderr)
+
+    def test_incomplete_sources_preserve_previous_build(self):
+        partial = self.work / "partial"
+        tools = partial / "tools"
+        tools.mkdir(parents=True)
+        (tools / BUILDER.name).write_bytes(BUILDER.read_bytes())
+        dist = partial / "dist"
+        dist.mkdir()
+        old = dist / "renewmargin.pyz"
+        old.write_bytes(self.archive.read_bytes())
+        run = subprocess.run(
+            [sys.executable, "-I", "-S", tools / BUILDER.name],
+            cwd=partial, capture_output=True, timeout=10,
+        )
+        self.assertNotEqual(run.returncode, 0)
+        self.assertEqual(old.read_bytes(), self.archive.read_bytes())
+        self.assertEqual(list(dist.iterdir()), [old])
