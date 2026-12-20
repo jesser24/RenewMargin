@@ -102,6 +102,42 @@ class ReleaseTests(TestCase):
         ]), self.assertRaisesRegex(gate.CheckError, "differs"):
             gate.check_examples(gate.ROOT)
 
+    def test_second_run_must_match_exit_and_both_streams(self):
+        baseline = result(0, b"OK | Marge +600 h | Seuil 48 h\n")
+        for label, index in (("source", 2), ("portable", 3)):
+            for changed in (result(1, baseline.stdout), result(0, baseline.stdout + b" "),
+                            result(0, baseline.stdout, b"warning")):
+                runs = [baseline] * 4
+                runs[index] = changed
+                with self.subTest(target=label, changed=changed), patch.object(
+                        gate, "execute", side_effect=[result(0), *runs]
+                ), self.assertRaisesRegex(gate.CheckError, f"control: {label} text changed"):
+                    gate.check_examples(gate.ROOT)
+
+    def test_invalid_json_diagnostic_must_be_byte_identical(self):
+        text = result(2, err="Entrée invalide — deployment_hours exige un entier >= 0\n".encode())
+        data = result(2, err=b'{"error":"deployment_hours exige un entier >= 0"}\n')
+        changed = result(2, err=data.stderr.replace(b":", b": "))
+        with patch.object(gate, "EXPECTED", {"invalid": (2, None)}), patch.object(
+                gate, "execute", side_effect=[result(0), *[text] * 4, data, data, data, changed]
+        ), self.assertRaisesRegex(gate.CheckError, "invalid: portable JSON changed"):
+            gate.check_examples(gate.ROOT)
+
+    def test_replays_same_commands_from_same_directories(self):
+        text = result(0, b"OK | Marge +600 h | Seuil 48 h\n")
+        data = result(0, b'{"passed":true,"margin_hours":600}')
+        with tempfile.TemporaryDirectory() as temp, patch.object(
+                gate, "EXPECTED", {"control": (0, 600)}
+        ), patch.object(gate, "execute", side_effect=[result(0)] + [text] * 4 + [data] * 4) as run:
+            self.assertEqual(gate.check_examples(Path(temp)), (2, 4))
+            for start in (1, 5):
+                source, portable, again, packaged = run.call_args_list[start:start + 4]
+                self.assertEqual((source, portable), (again, packaged))
+                self.assertEqual(source.args[1], gate.ROOT)
+                self.assertEqual(portable.args[1], Path(temp))
+                self.assertEqual("--json" in source.args[0], start == 5)
+                self.assertEqual("--json" in portable.args[0], start == 5)
+
     def test_failed_tests_do_not_build(self):
         log = StringIO()
         with patch.object(gate.subprocess, "run", return_value=result(1)), \
@@ -180,10 +216,10 @@ class ReleaseTests(TestCase):
     def test_success_reports_measured_count(self):
         summary = suite_counts(test_extra=7)
         with patch.object(gate.subprocess, "run", return_value=result(0, json.dumps(summary))), \
-                patch.object(gate, "check_examples", return_value=16), \
+                patch.object(gate, "check_examples", return_value=(16, 32)), \
                 redirect_stdout(StringIO()) as log:
             self.assertEqual(gate.main(), 0)
             self.assertEqual(json.loads(log.getvalue()), {
                 "ok": True, "tests": summary["tests"], "tests_by_module": summary["tests_by_module"],
-                "examples": 8, "comparisons": 16,
+                "examples": 8, "comparisons": 16, "repeat_checks": 32,
             })

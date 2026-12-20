@@ -87,18 +87,29 @@ def check_examples(folder):
     if build.returncode:
         raise CheckError("Could not build the portable CLI")
     app = folder / "dist/renewmargin.pyz"
-    checks = 0
+    comparisons = repeat_checks = 0
     for name in EXPECTED:
         for flags in ([], ["--json", "--compare", "--plan", "--attempts"]):
             args = [ROOT / "examples" / f"{name}.json", *flags]
-            source = execute([sys.executable, "-S", "-m", "renewmargin", *args], ROOT)
-            portable = execute([sys.executable, "-I", "-S", app, *args], folder)
-            check_response(name, source, bool(flags))
-            check_response(name, portable, bool(flags))
-            if (source.stdout, source.stderr) != (portable.stdout, portable.stderr):
+            commands = {
+                "source": ([sys.executable, "-S", "-m", "renewmargin", *args], ROOT),
+                "portable": ([sys.executable, "-I", "-S", app, *args], folder),
+            }
+            first = {}
+            for label, (command, cwd) in commands.items():
+                run = execute(command, cwd)
+                check_response(name, run, bool(flags))
+                first[label] = (run.returncode, run.stdout, run.stderr)
+            if first["source"] != first["portable"]:
                 raise CheckError(f"{name}: portable output differs from source")
-            checks += 1
-    return checks
+            comparisons += 1
+            for label, (command, cwd) in commands.items():
+                repeat = execute(command, cwd)
+                if (repeat.returncode, repeat.stdout, repeat.stderr) != first[label]:
+                    mode = "JSON" if flags else "text"
+                    raise CheckError(f"{name}: {label} {mode} changed on repeat")
+                repeat_checks += 1
+    return comparisons, repeat_checks
 
 
 def run_tests():
@@ -138,12 +149,13 @@ def main():
     try:
         modules = run_tests()
         with tempfile.TemporaryDirectory() as tmp:
-            count = check_examples(Path(tmp))
+            comparisons, repeats = check_examples(Path(tmp))
     except (CheckError, OSError, subprocess.TimeoutExpired, ValueError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))
         return 1
     print(json.dumps({"ok": True, "tests": sum(modules.values()), "tests_by_module": modules,
-                      "examples": len(EXPECTED), "comparisons": count}, sort_keys=True))
+                      "examples": len(EXPECTED), "comparisons": comparisons,
+                      "repeat_checks": repeats}, sort_keys=True))
     return 0
 
 
