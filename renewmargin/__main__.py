@@ -119,4 +119,8 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
+    # Keep redirected CI reports readable even on ASCII-only build agents.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     sys.exit(main())

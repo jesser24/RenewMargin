@@ -119,3 +119,20 @@ runpy.run_module("renewmargin", run_name="__main__")
         self.assertEqual(run.returncode, 2)
         self.assertIn("error", json.loads(run.stderr))
         self.assertEqual(run.stdout, b"")
+
+    def test_redirected_french_output_preserves_exit_status(self):
+        import os
+
+        for name, status in (("adjusted", 0), ("late", 1), ("invalid", 2)):
+            with self.subTest(case=name):
+                run = subprocess.run(
+                    [sys.executable, "-m", "renewmargin", f"examples/{name}.json"],
+                    cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8",
+                    env={**os.environ, "PYTHONIOENCODING": "ascii"},
+                )
+                self.assertEqual(run.returncode, status)
+                self.assertNotIn("Traceback", run.stderr)
+                if status == 2:
+                    self.assertIn("Entrée invalide", run.stderr)
+                else:
+                    self.assertIn("Émission", run.stdout)
