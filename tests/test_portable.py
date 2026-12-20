@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
+from tools.check_release import EXPECTED
+
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILDER = ROOT / "tools" / "build_zipapp.py"
@@ -71,6 +73,41 @@ class PortableTests(unittest.TestCase):
                     self.assertEqual(source.returncode, status)
                     self.assertEqual(portable.stdout, source.stdout)
                     self.assertEqual(portable.stderr, source.stderr)
+
+    def run_offline(self, target, *args):
+        return subprocess.run(
+            [sys.executable, "-I", "-S", ROOT / "tests/check_offline.py", target, *args],
+            cwd=self.work, capture_output=True, timeout=10,
+        )
+
+    def test_offline_guard_detects_even_a_handled_event(self):
+        # Exercise the guard itself without opening a socket.
+        probe = self.work / "synthetic.py"
+        probe.write_text(
+            "import sys\ntry:\n    sys.audit('socket.synthetic')\nexcept RuntimeError:\n    pass\n",
+            encoding="utf-8",
+        )
+        run = self.run_offline(probe)
+        self.assertEqual(run.returncode, 97, run.stderr)
+        self.assertIn(b"socket.synthetic", run.stderr)
+
+    def test_every_example_runs_without_socket_events(self):
+        for target in (ROOT, self.archive):
+            for name, (status, margin) in EXPECTED.items():
+                with self.subTest(target=target.name, example=name):
+                    run = self.run_offline(
+                        target, ROOT / "examples" / f"{name}.json",
+                        "--also-days", "100,101", "--compare", "--plan", "--json",
+                    )
+                    self.assertEqual(run.returncode, status, run.stderr)
+                    if status == 2:
+                        self.assertFalse(run.stdout)
+                        self.assertIn("deployment_hours", json.loads(run.stderr)["error"])
+                    else:
+                        self.assertFalse(run.stderr)
+                        rows = json.loads(run.stdout)["results"]
+                        self.assertEqual(len(rows), 3)
+                        self.assertEqual(rows[0]["margin_hours"], margin)
 
     def test_incomplete_sources_preserve_previous_build(self):
         partial = self.work / "partial"
