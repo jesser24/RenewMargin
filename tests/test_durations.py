@@ -81,3 +81,51 @@ class DurationTests(unittest.TestCase):
         self.assertEqual(run.returncode, 2)
         self.assertEqual(run.stdout, "")
         self.assertIn("error", json.loads(run.stderr))
+
+    def test_many_durations_preserve_exact_json_and_order(self):
+        days = list(range(101, 401)) + [60]
+        run = run_case("control", ",".join(map(str, days)), "--compare", "--json",
+                       "--attempts", "--plan")
+        self.assertEqual(run.returncode, 1)
+        self.assertFalse(run.stderr)
+        result = json.loads(run.stdout)
+        self.assertFalse(result["passed"])
+        self.assertEqual(run.stdout, json.dumps(result, sort_keys=True) + "\n")
+        rows = result["results"]
+        self.assertEqual([r["scenario"]["validity_days"] for r in rows], [90, *days])
+        self.assertEqual([r["margin_hours"] for r in rows],
+                         [(d - 65) * 24 for d in [90, *days]])
+        self.assertTrue(all(r["passed"] for r in rows[:-1]))
+        self.assertFalse(rows[-1]["passed"])
+
+    def test_invalid_last_duration_never_writes_earlier_results(self):
+        days = ",".join(map(str, range(101, 401)))
+        for flags in ([], ["--json"]):
+            with self.subTest(flags=flags):
+                run = run_case("control", days, "--also-days", "0101", "--attempts", *flags)
+                self.assertEqual(run.returncode, 2)
+                self.assertEqual(run.stdout, "")
+                self.assertTrue(run.stderr)
+
+    def test_long_report_is_written_in_bounded_chunks(self):
+        from contextlib import redirect_stdout
+        from renewmargin.__main__ import main
+
+        class Sink:
+            def __init__(self):
+                self.largest = self.total = 0
+
+            def write(self, text):
+                self.largest = max(self.largest, len(text))
+                self.total += len(text)
+                return len(text)
+
+        days = ",".join(map(str, range(101, 401)))
+        for flags in ([], ["--json"]):
+            sink = Sink()
+            with self.subTest(flags=flags), redirect_stdout(sink):
+                status = main([str(ROOT / "examples/control.json"), "--also-days", days,
+                               "--attempts", "--compare", "--plan", *flags])
+                self.assertEqual(status, 0)
+                self.assertGreater(sink.total, 100000)
+                self.assertLess(sink.largest, 8192)

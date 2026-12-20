@@ -49,17 +49,21 @@ def _describe_plan(case: Scenario, limits: Plan) -> str:
             f"Temps à gagner pour réussir le contrôle — {limits.shortfall_hours} h")
 
 
-def _summary(case: Scenario, include_attempts: bool) -> tuple[dict, list[str]]:
-    result = simulate(case)
+def _json_summary(case: Scenario, result: Result, include_attempts: bool) -> dict:
     report = asdict(result)
-    lines = [_describe(case, result)]
     if include_attempts:
         rows = attempts(case)
         report["attempts"] = [asdict(row) for row in rows]
         report["omitted_attempts"] = case.failures + 1 - len(rows)
+    return report
+
+
+def _text_summary(case: Scenario, result: Result, include_attempts: bool) -> list[str]:
+    lines = [_describe(case, result)]
+    if include_attempts:
         lines.append("Essai | Heure | Résultat simulé | Marge si succès | Contrôle si succès")
         previous = 0
-        for row in rows:
+        for row in attempts(case):
             gap = row.number - previous - 1
             if gap:
                 lines.append(f"… {gap} essai{'s' if gap > 1 else ''} omis …")
@@ -68,24 +72,57 @@ def _summary(case: Scenario, include_attempts: bool) -> tuple[dict, list[str]]:
             lines.append(f"{row.number} | {_when(row.hour)} | {outcome} | "
                          f"{row.margin_if_success_hours:+d} h | {verdict}")
             previous = row.number
-    return report, lines
+    return lines
 
 
-def _evaluate(case: Scenario, options: argparse.Namespace) -> tuple[dict, str]:
-    report, lines = _summary(case, options.attempts)
-    report["scenario"] = asdict(case)
-    if options.plan:
-        limits = plan(case)
-        report["plan"] = asdict(limits)
-        lines.append(_describe_plan(case, limits))
+def _render(case: Scenario, options: argparse.Namespace) -> str:
+    result = simulate(case)
     if options.compare:
         alternative = replace(case, first_attempt="two_thirds")
-        other, detail = _summary(alternative, options.attempts)
-        gain = other["margin_hours"] - report["margin_hours"]
-        report.update(two_thirds=other, gain_hours=gain)
-        lines.extend(["", "Comparaison aux deux tiers", *detail,
-                      f"Variation de marge {gain:+d} h"])
-    return report, "\n".join(lines)
+        other = simulate(alternative)
+        gain = other.margin_hours - result.margin_hours
+
+    if options.json:
+        report = _json_summary(case, result, options.attempts)
+        report["scenario"] = asdict(case)
+        if options.plan:
+            report["plan"] = asdict(plan(case))
+        if options.compare:
+            report["two_thirds"] = _json_summary(alternative, other, options.attempts)
+            report["gain_hours"] = gain
+        return json.dumps(report, sort_keys=True)
+
+    lines = _text_summary(case, result, options.attempts)
+    if options.plan:
+        lines.append(_describe_plan(case, plan(case)))
+    if options.compare:
+        lines.extend(["", "Comparaison aux deux tiers"])
+        lines.extend(_text_summary(alternative, other, options.attempts))
+        lines.append(f"Variation de marge {gain:+d} h")
+    return "\n".join(lines)
+
+
+def _write_reports(cases: list[Scenario], options: argparse.Namespace) -> bool:
+    # Validate all inputs before this point. The sorted JSON envelope puts the
+    # verdict first, so compute it cheaply without retaining rendered reports.
+    accepted = sum(simulate(case).passed for case in cases)
+    passed = accepted == len(cases)
+    if len(cases) == 1:
+        print(_render(cases[0], options))
+    elif options.json:
+        sys.stdout.write('{"passed": ' + json.dumps(passed) + ', "results": [')
+        for index, case in enumerate(cases):
+            if index:
+                sys.stdout.write(", ")
+            sys.stdout.write(_render(case, options))
+        print("]}")
+    else:
+        for case in cases:
+            print(f"Validité de {case.validity_days} jours")
+            print(_render(case, options))
+            print()
+        print(f"Bilan — {accepted}/{len(cases)} calendriers acceptés")
+    return passed
 
 
 def _scenarios(base: Scenario, extra: list[str] | None) -> list[Scenario]:
@@ -140,21 +177,7 @@ def main(argv=None) -> int:
               file=sys.stderr)
         return 2
 
-    reports = [_evaluate(item, args) for item in cases]
-    passed = all(row["passed"] for row, _ in reports)
-    if args.also_days is None:
-        report, output = reports[0]
-    else:
-        report = {"passed": passed, "results": [row for row, _ in reports]}
-        blocks = [
-            f"Validité de {case.validity_days} jours\n{description}"
-            for case, (_, description) in zip(cases, reports, strict=True)
-        ]
-        accepted = sum(row["passed"] for row, _ in reports)
-        blocks.append(f"Bilan — {accepted}/{len(cases)} calendriers acceptés")
-        output = "\n\n".join(blocks)
-    print(json.dumps(report, sort_keys=True) if args.json else output)
-    return 0 if passed else 1
+    return 0 if _write_reports(cases, args) else 1
 
 
 if __name__ == "__main__":
