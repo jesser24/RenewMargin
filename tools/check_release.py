@@ -223,18 +223,30 @@ def main(argv=()):
         print(usage)
         print("Run all checks and optionally compare FILE with the tested build.")
         return 0
+    stage = "test suite"
     try:
         if argv and (len(argv) != 2 or argv[0] != "--verify-archive"
                      or not argv[1] or argv[1].startswith("-")):
             raise CheckError(usage)
         modules = run_tests()
+        stage = "portable build and examples"
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             comparisons, repeats = check_examples(folder)
             if argv:
+                stage = "archive verification"
                 verify_archive(Path(argv[1]), folder / PORTABLE_PATH)
     except (CheckError, OSError, subprocess.TimeoutExpired, ValueError) as exc:
-        print(json.dumps({"ok": False, "error": str(exc)}))
+        # OS and subprocess messages can include private paths and full commands.
+        if isinstance(exc, CheckError):
+            message = str(exc)
+        elif isinstance(exc, subprocess.TimeoutExpired):
+            message = f"{stage}: timed out after {exc.timeout} seconds"
+        elif isinstance(exc, OSError):
+            message = f"{stage}: system error ({type(exc).__name__})"
+        else:
+            message = f"{stage}: invalid data or encoding"
+        print(json.dumps({"ok": False, "error": message}))
         return 1
     summary = {"ok": True, "tests": sum(modules.values()), "tests_by_module": modules,
                "examples": len(EXPECTED), "comparisons": comparisons, "repeat_checks": repeats}

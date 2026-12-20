@@ -196,12 +196,23 @@ class ReleaseTests(TestCase):
             build.assert_not_called()
         self.assertIs(json.loads(log.getvalue())["ok"], False)
 
-    def test_timeout_marks_release_failed(self):
-        log = StringIO()
-        with patch.object(gate.subprocess, "run", side_effect=TimeoutExpired("test", 180)), \
-                redirect_stdout(log):
-            self.assertEqual(gate.main(), 1)
-        self.assertIs(json.loads(log.getvalue())["ok"], False)
+    def test_runtime_failures_identify_stage_without_exposing_arguments(self):
+        for error, expected in (
+            (TimeoutExpired(["python", "synthetic-private"], 180), "180 seconds"),
+            (PermissionError(13, "denied", "synthetic-private"), "PermissionError"),
+            (ValueError("synthetic-private"), "invalid data"),
+        ):
+            for stage in ("test suite", "portable build and examples"):
+                with self.subTest(stage=stage, error=error), patch.object(
+                    gate, "run_tests", side_effect=error if stage == "test suite" else None
+                ), patch.object(gate, "check_examples", side_effect=error), \
+                        redirect_stdout(StringIO()) as log:
+                    self.assertEqual(gate.main(), 1)
+                    response = json.loads(log.getvalue())
+                    self.assertIs(response["ok"], False)
+                    self.assertIn(stage, response["error"])
+                    self.assertIn(expected, response["error"])
+                    self.assertNotIn("synthetic", log.getvalue())
 
     def test_missing_invalid_example_fails_before_build(self):
         def available(path):

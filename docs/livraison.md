@@ -32,6 +32,8 @@ Chaque module de la liste `REQUIRED_MODULES` doit avoir exécuté au moins un te
 
 Un échec renvoie **1** avec `ok` à `false` et une indication dans `error`. Les journaux des tests vont sur la sortie d’erreur. Pour conserver le résultat dans un pipeline, redirigez uniquement la sortie standard et laissez le pipeline vérifier le code de retour.
 
+Le contrôle refuse les champs JSON répétés, y compris dans les plans et les compteurs de tests. En cas de dépassement de délai, le résumé indique l’étape concernée et le délai en secondes. Les erreurs système indiquent leur catégorie. Le résumé évite de recopier les chemins locaux ou les commandes complètes. Vérifiez séparément le contenu des journaux de tests avant de les partager.
+
 Le contrôle valide le comportement du logiciel. Par exemple, il attend que `late.json` soit refusé avec 24 heures de retard. Pour valider le calendrier de votre équipe, ajoutez ensuite une étape distincte qui exécute `python3 -m renewmargin mon-scenario.json --json` avec votre fichier de paramètres.
 
 ## Utiliser RenewMargin depuis un autre dossier
