@@ -10,6 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PORTABLE_PATH = Path("dist/renewmargin.pyz")
+EXPECTED_INPUT_ERROR = "deployment_hours exige un entier >= 0"
 # Keep this independent of discovery so an incomplete archive cannot pass.
 REQUIRED_MODULES = frozenset({
     "test_attempts", "test_cli", "test_config", "test_diagnostics", "test_durations",
@@ -69,7 +70,7 @@ def check_response(name, run, as_json):
     if not as_json:
         lines = body.decode("utf-8").splitlines()
         if status == 2:
-            if lines != ["Entrée invalide — deployment_hours exige un entier >= 0"]:
+            if lines != [f"Entrée invalide — {EXPECTED_INPUT_ERROR}"]:
                 raise CheckError(f"{name}: incorrect input diagnostic")
             return
         verdict = "OK" if status == 0 else "ÉCHEC"
@@ -83,9 +84,8 @@ def check_response(name, run, as_json):
     if not isinstance(data, dict):
         raise CheckError(f"{name}: expected a JSON object")
     if status == 2:
-        error = data.get("error")
-        if not isinstance(error, str) or "deployment_hours" not in error:
-            raise CheckError(f"{name}: missing input error")
+        if data != {"error": EXPECTED_INPUT_ERROR}:
+            raise CheckError(f"{name}: incorrect JSON input diagnostic")
     elif (type(data.get("margin_hours")) is not int
           or data["margin_hours"] != margin
           or data.get("passed") is not (status == 0)):

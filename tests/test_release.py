@@ -94,7 +94,12 @@ class ReleaseTests(TestCase):
                 gate.check_response("late", run, True)
 
     def test_requires_invalid_scenario_diagnostic(self):
-        for error in (b"{}", b'{"error":["deployment_hours"]}'):
+        expected = "deployment_hours exige un entier >= 0"
+        gate.check_response("invalid", result(2, err=json.dumps({"error": expected})), True)
+        for error in (b"{}", b'{"error":["deployment_hours"]}',
+                      b'{"error":"deployment_hours"}', b'{"error":"unknown deployment_hours"}',
+                      json.dumps({"error": expected, "path": "synthetic.json"}),
+                      json.dumps({"error": expected + " synthetic.json"})):
             with self.subTest(error=error), self.assertRaises(gate.CheckError):
                 gate.check_response("invalid", result(2, err=error), True)
 
