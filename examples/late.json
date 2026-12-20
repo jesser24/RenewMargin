@@ -1,0 +1,8 @@
+{
+  "validity_days": 64,
+  "first_attempt": 60,
+  "failures": 5,
+  "interval_hours": 24,
+  "deployment_hours": 0,
+  "minimum_hours": 48
+}
