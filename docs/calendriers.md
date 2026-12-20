@@ -43,7 +43,7 @@ L’intervalle doit durer au moins une heure. Si `scenario.failures` vaut zéro,
 
 Pour distinguer le retard de la marge manquante, exécutez `python3 -m renewmargin examples/below.json --plan`. Le certificat est encore valide pendant 47 heures. Le déploiement dure 49 heures alors que le maximum est de 48 heures. Il faut donc gagner **1 heure** même si le retard à l’expiration est nul.
 
-L’option `--plan` ne change ni le fichier ni le code de sortie. Avec `--compare`, le plan porte uniquement sur le scénario d’origine.
+L’option `--plan` ne change ni le fichier ni le code de sortie. Avec `--compare --plan`, chaque calendrier a son propre plan. En JSON, lisez `plan` pour le départ du fichier et `two_thirds.plan` pour le départ aux deux tiers. Sur `late.json`, les cinq échecs laissent au maximum 9 h entre essais à J+60 et 91 h à J+43. Le code reste **1** car le fichier prévoit un intervalle de 24 h à J+60.
 
 ## Repérer la dernière tentative qui aurait suffi
 

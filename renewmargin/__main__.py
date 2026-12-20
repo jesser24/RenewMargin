@@ -62,18 +62,20 @@ def _describe_plan(case: Scenario, limits: Plan) -> str:
             f"Temps à gagner pour réussir le contrôle — {limits.shortfall_hours} h")
 
 
-def _json_summary(case: Scenario, result: Result, include_attempts: bool) -> dict:
+def _json_summary(case: Scenario, result: Result, options: argparse.Namespace) -> dict:
     report = asdict(result)
-    if include_attempts:
+    if options.plan:
+        report["plan"] = asdict(plan(case))
+    if options.attempts:
         rows = attempts(case)
         report["attempts"] = [asdict(row) for row in rows]
         report["omitted_attempts"] = case.failures + 1 - len(rows)
     return report
 
 
-def _text_summary(case: Scenario, result: Result, include_attempts: bool) -> list[str]:
+def _text_summary(case: Scenario, result: Result, options: argparse.Namespace) -> list[str]:
     lines = [_describe(case, result)]
-    if include_attempts:
+    if options.attempts:
         lines.append("Essai | Heure | Résultat simulé | Marge si succès | Contrôle si succès")
         previous = 0
         for row in attempts(case):
@@ -85,6 +87,8 @@ def _text_summary(case: Scenario, result: Result, include_attempts: bool) -> lis
             lines.append(f"{row.number} | {_when(row.hour)} | {outcome} | "
                          f"{row.margin_if_success_hours:+d} h | {verdict}")
             previous = row.number
+    if options.plan:
+        lines.append(_describe_plan(case, plan(case)))
     return lines
 
 
@@ -96,21 +100,17 @@ def _render(case: Scenario, options: argparse.Namespace) -> str:
         gain = other.margin_hours - result.margin_hours
 
     if options.json:
-        report = _json_summary(case, result, options.attempts)
+        report = _json_summary(case, result, options)
         report["scenario"] = asdict(case)
-        if options.plan:
-            report["plan"] = asdict(plan(case))
         if options.compare:
-            report["two_thirds"] = _json_summary(alternative, other, options.attempts)
+            report["two_thirds"] = _json_summary(alternative, other, options)
             report["gain_hours"] = gain
         return json.dumps(report, sort_keys=True)
 
-    lines = _text_summary(case, result, options.attempts)
-    if options.plan:
-        lines.append(_describe_plan(case, plan(case)))
+    lines = _text_summary(case, result, options)
     if options.compare:
         lines.extend(["", "Comparaison aux deux tiers"])
-        lines.extend(_text_summary(alternative, other, options.attempts))
+        lines.extend(_text_summary(alternative, other, options))
         lines.append(f"Variation de marge {gain:+d} h")
     return "\n".join(lines)
 

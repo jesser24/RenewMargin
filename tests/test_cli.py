@@ -98,8 +98,9 @@ runpy.run_module("renewmargin", run_name="__main__")
         self.assertEqual(json.loads(run.stdout)["gain_hours"], 0)
 
     def test_planning_limits_are_opt_in(self):
-        normal = invoke("late", "--json")
-        self.assertNotIn("plan", json.loads(normal.stdout))
+        normal = json.loads(invoke("late", "--compare", "--json").stdout)
+        self.assertNotIn("plan", normal)
+        self.assertNotIn("plan", normal["two_thirds"])
         run = invoke("late", "--plan", "--compare", "--json")
         self.assertEqual(run.returncode, 1)
         data = json.loads(run.stdout)
@@ -108,6 +109,10 @@ runpy.run_module("renewmargin", run_name="__main__")
             "max_interval_hours": 9,
             "max_deployment_hours": None, "shortfall_hours": 72,
         })
+        adjusted = invoke("adjusted", "--json", "--plan")
+        self.assertEqual(data["two_thirds"]["plan"], json.loads(adjusted.stdout)["plan"])
+        del data["plan"], data["two_thirds"]["plan"]
+        self.assertEqual(data, normal)
         self.assertEqual(data["gain_hours"], 408)
         self.assertFalse(data["passed"])
 
@@ -180,6 +185,9 @@ runpy.run_module("renewmargin", run_name="__main__")
         self.assertEqual([r["plan"]["shortfall_hours"] for r in rows], [0, 72, 528])
         self.assertEqual([r["plan"]["max_deployment_hours"] for r in rows], [552, None, None])
         self.assertEqual([r["plan"]["max_interval_hours"] for r in rows], [134, 9, None])
+        alternatives = [r["two_thirds"]["plan"] for r in rows]
+        self.assertEqual([p["max_interval_hours"] for p in alternatives], [134, 91, 62])
+        self.assertEqual([p["shortfall_hours"] for p in alternatives], [0, 0, 0])
         self.assertTrue(all(r["two_thirds"]["passed"] for r in rows))
 
     def test_attempts_are_opt_in_and_keep_the_original_verdict(self):
