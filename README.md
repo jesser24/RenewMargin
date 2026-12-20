@@ -83,7 +83,7 @@ Avec `--json`, les codes **0** et **1** produisent un rapport. Lisez `passed` po
 | Lire le JSON, enregistrer le rapport ou corriger une erreur | [Rapports et diagnostics](docs/rapports.md) |
 | Exécuter le contrôle complet ou créer un fichier portable | [Tests de livraison et version portable](docs/livraison.md) |
 
-Depuis la racine du dépôt, `python3 -I -S tools/check_release.py` exécute les tests et compare les deux versions de l’outil. Le résultat attendu contient `"ok": true`. Ce contrôle accepte le refus prévu de `late.json`.
+Depuis la racine du dépôt, `python3 -I -S tools/check_release.py` exécute les tests et compare le module à une archive temporaire. Le résultat attendu contient `"ok": true`. Ce contrôle accepte le refus prévu de `late.json`. Pour vérifier aussi une archive déjà construite, ajoutez `--verify-archive dist/renewmargin.pyz`.
 
 ## Décrire un scénario
 

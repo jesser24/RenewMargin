@@ -59,3 +59,15 @@ python3 renewmargin.pyz adjusted.json --also-days 90,45 --json
 ```
 
 Le résultat doit contenir trois marges de 384, 600 et 240 heures, dans cet ordre. Sous Windows, remplacez `python3` par `py -3`. Les chemins relatifs des scénarios partent du dossier courant. Le fichier portable contient uniquement le lanceur et les quatre modules Python de RenewMargin. Les données restent dans le fichier JSON séparé.
+
+## Vérifier le fichier à distribuer
+
+Le contrôle ordinaire construit et teste sa propre copie temporaire. Si vous avez déjà préparé un fichier à envoyer, revenez à la racine du projet et indiquez son chemin exact avec `--verify-archive`. Par exemple, pour vérifier la copie du dossier `dist`, lancez la commande suivante.
+
+```sh
+python3 -I -S tools/check_release.py --verify-archive dist/renewmargin.pyz
+```
+
+Le script exécute la suite complète, puis compare le fichier indiqué à la copie testée, octet par octet. Il ne lance pas le fichier fourni et le laisse intact. Vérifiez le code **0** et la présence de `"archive_matches": true` dans le JSON. Sans cette option, le champ est absent.
+
+Si le code vaut **1**, lisez `error`. Pour un fichier manquant ou illisible, vérifiez le chemin et les droits de lecture. Si les fichiers diffèrent, reconstruisez l’archive depuis la révision retenue, puis vérifiez de nouveau la copie destinée à la distribution. Ce contrôle établit la correspondance avec les sources locales. Il ne garantit pas leur provenance.
