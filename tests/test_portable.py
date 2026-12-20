@@ -125,3 +125,19 @@ class PortableTests(unittest.TestCase):
         self.assertNotEqual(run.returncode, 0)
         self.assertEqual(old.read_bytes(), self.archive.read_bytes())
         self.assertEqual(list(dist.iterdir()), [old])
+
+    def test_source_and_archive_report_the_same_output_failure(self):
+        import os
+
+        errors = []
+        for launcher in (["-S", "-m", "renewmargin"], ["-I", "-S", self.archive]):
+            reader, writer = os.pipe()
+            os.close(reader)
+            with os.fdopen(writer, "wb") as stream:
+                run = subprocess.run(
+                    [sys.executable, *launcher, ROOT / "examples/late.json", "--json"],
+                    cwd=ROOT, timeout=10, stdout=stream, stderr=subprocess.PIPE,
+                )
+            self.assertEqual(run.returncode, 3, run.stderr)
+            errors.append(json.loads(run.stderr)["error"])
+        self.assertEqual(errors[0], errors[1])
