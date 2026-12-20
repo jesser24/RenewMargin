@@ -1,0 +1,55 @@
+"""Prove that the offline release gate fails closed on regressions."""
+
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+from subprocess import CompletedProcess, TimeoutExpired
+from unittest import TestCase
+from unittest.mock import patch
+
+from tools import check_release as gate
+
+
+def result(code, out=b"", err=b""):
+    return CompletedProcess([], code, stdout=out, stderr=err)
+
+
+class ReleaseTests(TestCase):
+    def test_accepts_expected_negative_scenario(self):
+        gate.check_response("late", result(1, b'{"passed":false,"margin_hours":-24}'), True)
+
+    def test_rejects_bad_verdict_margin_and_stream(self):
+        for run in (result(0, b"{}"), result(1, b'{"passed":true,"margin_hours":-24}'),
+                    result(1, b'{"passed":false,"margin_hours":24}'),
+                    result(1, b"{}", b"warning"), result(1), result(1, b"[]")):
+            with self.subTest(run=run), self.assertRaises(gate.CheckError):
+                gate.check_response("late", run, True)
+
+    def test_requires_invalid_scenario_diagnostic(self):
+        with self.assertRaises(gate.CheckError):
+            gate.check_response("invalid", result(2, err=b"{}"), True)
+
+    def test_refuses_missing_acceptance_files(self):
+        names = {p.stem for p in (gate.ROOT / "examples").glob("*.json")}
+        self.assertEqual(names, set(gate.EXPECTED))
+
+    def test_different_portable_output_stops_release(self):
+        with patch.object(gate, "execute", side_effect=[
+            result(0), result(0, b"correct"), result(0, b"different")
+        ]), self.assertRaisesRegex(gate.CheckError, "differs"):
+            gate.check_examples(gate.ROOT)
+
+    def test_failed_tests_do_not_build(self):
+        log = StringIO()
+        with patch.object(gate.subprocess, "run", return_value=result(1)), \
+                patch.object(gate, "check_examples") as build, redirect_stdout(log):
+            self.assertEqual(gate.main(), 1)
+            build.assert_not_called()
+        self.assertIs(json.loads(log.getvalue())["ok"], False)
+
+    def test_timeout_marks_release_failed(self):
+        log = StringIO()
+        with patch.object(gate.subprocess, "run", side_effect=TimeoutExpired("test", 180)), \
+                redirect_stdout(log):
+            self.assertEqual(gate.main(), 1)
+        self.assertIs(json.loads(log.getvalue())["ok"], False)
