@@ -58,7 +58,7 @@ class PortableTests(unittest.TestCase):
 
     def test_parity_with_source_cli(self):
         for name, status in (("adjusted", 0), ("late", 1), ("invalid", 2)):
-            for mode in ([], ["--json", "--plan", "--compare"]):
+            for mode in ([], ["--json", "--plan", "--compare", "--attempts"]):
                 with self.subTest(case=name, mode=mode):
                     args = [ROOT / "examples" / f"{name}.json", *mode]
                     source = subprocess.run(
@@ -97,7 +97,7 @@ class PortableTests(unittest.TestCase):
                 with self.subTest(target=target.name, example=name):
                     run = self.run_offline(
                         target, ROOT / "examples" / f"{name}.json",
-                        "--also-days", "100,101", "--compare", "--plan", "--json",
+                        "--also-days", "100,101", "--compare", "--plan", "--attempts", "--json",
                     )
                     self.assertEqual(run.returncode, status, run.stderr)
                     if status == 2:

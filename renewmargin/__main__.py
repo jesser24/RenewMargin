@@ -7,7 +7,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 from .config import load_scenario
-from .model import Plan, Result, Scenario, plan, simulate
+from .model import Plan, Result, Scenario, attempts, plan, simulate
 
 
 def _when(hour: int) -> str:
@@ -49,20 +49,41 @@ def _describe_plan(case: Scenario, limits: Plan) -> str:
             f"Temps à gagner pour réussir le contrôle — {limits.shortfall_hours} h")
 
 
-def _evaluate(case: Scenario, include_plan: bool, compare: bool) -> tuple[dict, str]:
+def _summary(case: Scenario, include_attempts: bool) -> tuple[dict, list[str]]:
     result = simulate(case)
-    report = {"scenario": asdict(case), **asdict(result)}
+    report = asdict(result)
     lines = [_describe(case, result)]
-    if include_plan:
+    if include_attempts:
+        rows = attempts(case)
+        report["attempts"] = [asdict(row) for row in rows]
+        report["omitted_attempts"] = case.failures + 1 - len(rows)
+        lines.append("Essai | Heure | Résultat simulé | Marge si succès | Contrôle si succès")
+        previous = 0
+        for row in rows:
+            gap = row.number - previous - 1
+            if gap:
+                lines.append(f"… {gap} essai{'s' if gap > 1 else ''} omis …")
+            outcome = "succès" if row.succeeded else "échec"
+            verdict = "accepté" if row.would_pass else "refusé"
+            lines.append(f"{row.number} | {_when(row.hour)} | {outcome} | "
+                         f"{row.margin_if_success_hours:+d} h | {verdict}")
+            previous = row.number
+    return report, lines
+
+
+def _evaluate(case: Scenario, options: argparse.Namespace) -> tuple[dict, str]:
+    report, lines = _summary(case, options.attempts)
+    report["scenario"] = asdict(case)
+    if options.plan:
         limits = plan(case)
         report["plan"] = asdict(limits)
         lines.append(_describe_plan(case, limits))
-    if compare:
+    if options.compare:
         alternative = replace(case, first_attempt="two_thirds")
-        other = simulate(alternative)
-        gain = other.margin_hours - result.margin_hours
-        report.update(two_thirds=asdict(other), gain_hours=gain)
-        lines.extend(["", "Comparaison aux deux tiers", _describe(alternative, other),
+        other, detail = _summary(alternative, options.attempts)
+        gain = other["margin_hours"] - report["margin_hours"]
+        report.update(two_thirds=other, gain_hours=gain)
+        lines.extend(["", "Comparaison aux deux tiers", *detail,
                       f"Variation de marge {gain:+d} h"])
     return report, "\n".join(lines)
 
@@ -106,6 +127,8 @@ def main(argv=None) -> int:
                         help="comparer aux deux tiers sans changer le verdict principal")
     parser.add_argument("--plan", action="store_true",
                         help="calculer les limites de départ, d’échecs et de déploiement")
+    parser.add_argument("--attempts", action="store_true",
+                        help="montrer la marge si chaque essai réussissait (8 lignes maximum)")
     parser.add_argument("--also-days", metavar="JOURS", action="append",
                         help="tester aussi d’autres durées en jours, par exemple 64,45")
     args = parser.parse_args(argv)
@@ -117,7 +140,7 @@ def main(argv=None) -> int:
               file=sys.stderr)
         return 2
 
-    reports = [_evaluate(item, args.plan, args.compare) for item in cases]
+    reports = [_evaluate(item, args) for item in cases]
     passed = all(row["passed"] for row, _ in reports)
     if args.also_days is None:
         report, output = reports[0]

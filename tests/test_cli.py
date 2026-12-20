@@ -171,3 +171,49 @@ runpy.run_module("renewmargin", run_name="__main__")
         self.assertEqual([r["plan"]["shortfall_hours"] for r in rows], [0, 72, 528])
         self.assertEqual([r["plan"]["max_deployment_hours"] for r in rows], [552, None, None])
         self.assertTrue(all(r["two_thirds"]["passed"] for r in rows))
+
+    def test_attempts_are_opt_in_and_keep_the_original_verdict(self):
+        normal = invoke("late", "--compare", "--json")
+        detailed = invoke("late", "--compare", "--json", "--attempts")
+        self.assertEqual(normal.returncode, 1)
+        self.assertEqual(detailed.returncode, normal.returncode)
+        data = json.loads(detailed.stdout)
+        for report, day, margin in ((data, 60, -24), (data["two_thirds"], 43, 384)):
+            self.assertEqual(report.pop("omitted_attempts"), 0)
+            rows = report.pop("attempts")
+            self.assertEqual(len(rows), 6)
+            self.assertEqual(rows[0]["hour"], day * 24)
+            self.assertEqual(rows[-1]["margin_if_success_hours"], margin)
+            self.assertEqual(rows[-1]["would_pass"], report["passed"])
+        self.assertEqual(json.loads(normal.stdout), data)
+
+    def test_attempts_are_recomputed_for_each_lifetime(self):
+        run = invoke("control", "--also-days", "64,45", "--attempts", "--json", "--plan")
+        self.assertEqual(run.returncode, 1)
+        rows = json.loads(run.stdout)["results"]
+        self.assertEqual([r["attempts"][0]["margin_if_success_hours"] for r in rows],
+                         [720, 96, -360])
+        self.assertEqual([r["attempts"][2]["would_pass"] for r in rows], [True, True, False])
+        self.assertEqual(rows[1]["plan"]["max_failures"], 2)
+
+    def test_truncation_is_visible_in_both_formats(self):
+        case = json.loads((ROOT / "examples/late.json").read_text(encoding="utf-8"))
+        case.update(failures=999999999999999999)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "long.json"
+            path.write_text(json.dumps(case), encoding="utf-8")
+            cmd = [sys.executable, "-S", "-m", "renewmargin", path, "--attempts"]
+            text = subprocess.run(cmd, cwd=ROOT, timeout=10, capture_output=True)
+            data = subprocess.run([*cmd, "--json"], cwd=ROOT, timeout=10, capture_output=True)
+        self.assertEqual((text.returncode, data.returncode), (1, 1))
+        report = json.loads(data.stdout)
+        self.assertEqual(len(report["attempts"]), 7)
+        self.assertEqual(report["omitted_attempts"], 10**18 - 7)
+        self.assertIn("999999999999999993 essais omis", text.stdout.decode())
+        self.assertLess(len(text.stdout), 2000)
+
+    def test_invalid_input_never_produces_attempts(self):
+        run = invoke("invalid", "--attempts", "--json")
+        self.assertEqual(run.returncode, 2)
+        self.assertFalse(run.stdout)
+        self.assertEqual(set(json.loads(run.stderr)), {"error"})

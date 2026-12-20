@@ -72,7 +72,7 @@ def check_examples(folder):
     app = folder / "dist/renewmargin.pyz"
     checks = 0
     for name in EXPECTED:
-        for flags in ([], ["--json", "--compare", "--plan"]):
+        for flags in ([], ["--json", "--compare", "--plan", "--attempts"]):
             args = [ROOT / "examples" / f"{name}.json", *flags]
             source = execute([sys.executable, "-S", "-m", "renewmargin", *args], ROOT)
             portable = execute([sys.executable, "-I", "-S", app, *args], folder)
