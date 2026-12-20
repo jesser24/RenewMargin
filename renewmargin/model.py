@@ -58,12 +58,13 @@ def simulate(case: Scenario) -> Result:
 
 @dataclass(frozen=True)
 class Plan:
-    """Independent limits. None means infeasible even with a zero value."""
+    """Independent limits. None means infeasible or, for zero failures, no interval."""
 
     latest_start_day: int | None
     max_failures: int | None
     max_deployment_hours: int | None
     shortfall_hours: int
+    max_interval_hours: int | None
 
 
 def plan(case: Scenario) -> Plan:
@@ -74,11 +75,17 @@ def plan(case: Scenario) -> Plan:
     start_budget = latest_success - case.failures * case.interval_hours
     retry_budget = latest_success - result.first_hour
     deployment_budget = latest_deployment - result.success_hour
+    # There is no interval before the first attempt. Each retry takes at
+    # least one whole hour, even if the remaining budget is positive.
+    interval = None
+    if case.failures and retry_budget >= case.failures:
+        interval = retry_budget // case.failures
     return Plan(
         latest_start_day=start_budget // 24 if start_budget >= 0 else None,
         max_failures=retry_budget // case.interval_hours if retry_budget >= 0 else None,
         max_deployment_hours=deployment_budget if deployment_budget >= 0 else None,
         shortfall_hours=max(0, result.deployed_hour - latest_deployment),
+        max_interval_hours=interval,
     )
 
 

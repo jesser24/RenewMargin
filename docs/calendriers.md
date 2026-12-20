@@ -25,16 +25,19 @@ Le plan fait varier un seul paramètre à la fois.
 - **Si le premier essai reste à J+60**, combien de tentatives peuvent échouer ? Après déduction du seuil, il reste 48 heures pour les nouvelles tentatives. Deux échecs quotidiens sont donc acceptables. Le troisième ferait tomber la marge à 24 heures.
 - **Si le renouvellement réussit à J+65**, un déploiement immédiat suffit-il ? Le certificat a expiré depuis 24 h. Pour conserver 48 h de marge, il faut avancer la mise en service de **72 h**, jusqu’à J+62. Réduire uniquement le délai de déploiement ne suffit donc pas.
 
-Avec `--plan --json`, l’objet `plan` fournit quatre valeurs.
+Avec `--plan --json`, l’objet `plan` fournit cinq valeurs.
 
 | Champ | Interprétation |
 | --- | --- |
 | `latest_start_day` | Dernier jour entier possible pour la première tentative |
 | `max_failures` | Nombre maximal d’échecs avant le premier succès |
+| `max_interval_hours` | Intervalle maximal en heures entières entre deux tentatives |
 | `max_deployment_hours` | Durée totale maximale entre le succès et la mise en service |
 | `shortfall_hours` | Nombre d’heures à gagner pour réussir le contrôle, ou zéro si le scénario passe |
 
-Pour les trois limites, `0` reste réalisable et `null` indique qu’aucune valeur du paramètre ne suffit. Si le seuil vaut zéro, le calcul réserve une heure pour que le déploiement précède l’échéance.
+Pour le départ, les échecs et le déploiement, `0` reste réalisable et `null` indique qu’aucune valeur du paramètre ne suffit. Si le seuil vaut zéro, le calcul réserve une heure pour que le déploiement précède l’échéance.
+
+L’intervalle doit durer au moins une heure. Si `scenario.failures` vaut zéro, la première tentative réussit et `max_interval_hours` vaut `null` car aucun intervalle ne s’écoule. Avec un ou plusieurs échecs, `null` signifie que même des tentatives espacées d’une seule heure ne suffisent pas.
 
 Pour distinguer le retard de la marge manquante, exécutez `python3 -m renewmargin examples/below.json --plan`. Le certificat est encore valide pendant 47 heures. Le déploiement dure 49 heures alors que le maximum est de 48 heures. Il faut donc gagner **1 heure** même si le retard à l’expiration est nul.
 

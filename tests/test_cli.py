@@ -105,6 +105,7 @@ runpy.run_module("renewmargin", run_name="__main__")
         data = json.loads(run.stdout)
         self.assertEqual(data["plan"], {
             "latest_start_day": 57, "max_failures": 2,
+            "max_interval_hours": 9,
             "max_deployment_hours": None, "shortfall_hours": 72,
         })
         self.assertEqual(data["gain_hours"], 408)
@@ -116,6 +117,7 @@ runpy.run_module("renewmargin", run_name="__main__")
         data = json.loads(run.stdout)
         self.assertEqual(data["plan"], {
             "latest_start_day": 59, "max_failures": None,
+            "max_interval_hours": None,
             "max_deployment_hours": 48, "shortfall_hours": 1,
         })
 
@@ -170,6 +172,7 @@ runpy.run_module("renewmargin", run_name="__main__")
         rows = json.loads(run.stdout)["results"]
         self.assertEqual([r["plan"]["shortfall_hours"] for r in rows], [0, 72, 528])
         self.assertEqual([r["plan"]["max_deployment_hours"] for r in rows], [552, None, None])
+        self.assertEqual([r["plan"]["max_interval_hours"] for r in rows], [134, 9, None])
         self.assertTrue(all(r["two_thirds"]["passed"] for r in rows))
 
     def test_attempts_are_opt_in_and_keep_the_original_verdict(self):

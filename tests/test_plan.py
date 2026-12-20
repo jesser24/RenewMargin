@@ -16,11 +16,15 @@ class PlanTests(unittest.TestCase):
         limits = plan(BASE)
         self.assertEqual(limits.latest_start_day, 57)
         self.assertEqual(limits.max_failures, 2)
+        self.assertEqual(limits.max_interval_hours, 9)
+        self.assertEqual(simulate(replace(BASE, interval_hours=9)).margin_hours, 51)
+        self.assertEqual(simulate(replace(BASE, interval_hours=10)).margin_hours, 46)
 
     def test_adjusted_schedule(self):
         limits = plan(replace(BASE, first_attempt="two_thirds"))
         self.assertEqual(limits.latest_start_day, 57)
         self.assertEqual(limits.max_failures, 19)
+        self.assertEqual(limits.max_interval_hours, 91)
 
     def test_just_enough_time_at_issuance(self):
         limits = plan(Scenario(2, 0, 0, 24, 0, 48))
@@ -31,6 +35,11 @@ class PlanTests(unittest.TestCase):
         limits = plan(Scenario(1, 0, 0, 1, 0, 0))
         self.assertEqual(limits.latest_start_day, 0)
         self.assertEqual(limits.max_failures, 23)
+        self.assertIsNone(limits.max_interval_hours)
+        for failures, maximum in ((1, 23), (23, 1), (24, None)):
+            with self.subTest(failures=failures):
+                case = Scenario(1, 0, failures, 1, 0, 0)
+                self.assertEqual(plan(case).max_interval_hours, maximum)
 
     def test_infeasible_even_with_immediate_success(self):
         limits = plan(Scenario(1, 0, 0, 1, 24, 0))
@@ -62,6 +71,13 @@ class PlanTests(unittest.TestCase):
                     replace(case, failures=n)).passed), default=None)
                 self.assertEqual(limits.latest_start_day, latest)
                 self.assertEqual(limits.max_failures, most)
+                if case.failures:
+                    intervals = range(1, case.validity_days * 24 + 1)
+                    longest = max((h for h in intervals if simulate(
+                        replace(case, interval_hours=h)).passed), default=None)
+                    self.assertEqual(limits.max_interval_hours, longest)
+                else:
+                    self.assertIsNone(limits.max_interval_hours)
 
     def test_expired_is_not_the_same_as_short_of_target(self):
         self.assertEqual(simulate(BASE).late_hours, 24)
