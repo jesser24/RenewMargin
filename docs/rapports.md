@@ -25,6 +25,10 @@ Le code de retour est **1**. Le rapport décrit le calendrier initial et l’alt
 
 L’objet `scenario` contient les six paramètres d’entrée. L’option `--compare` ajoute `two_thirds` et `gain_hours`. Pour retrouver les limites de départ et le détail des tentatives, consultez le [guide des calendriers](calendriers.md).
 
+Le gain peut être négatif. Pour le vérifier, copiez `examples/late.json` dans `mon-scenario.json`, puis fixez `validity_days` à 20 et `first_attempt` à 10. Lancez `python3 -m renewmargin mon-scenario.json --compare --plan --json`.
+
+Le départ à J+10 laisse **120 h** de marge. Aux deux tiers, le départ à J+14 ne laisse que **24 h**. Le rapport indique donc `gain_hours` à −96 et `two_thirds.plan.shortfall_hours` à 24. Le code de sortie est **0** parce que le calendrier du fichier passe. Vérifiez aussi `two_thirds.passed` avant de retenir l’alternative.
+
 ## Conserver le rapport de plusieurs durées
 
 Utilisez `--output` pour enregistrer un rapport sans écraser un fichier existant. La commande valide le scénario et toutes les durées avant de créer le fichier. Elle écrit les résultats un par un en UTF-8. Le rapport JSON reste un seul document. Le dossier de destination doit exister.

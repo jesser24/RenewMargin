@@ -57,13 +57,34 @@ class CommandTests(unittest.TestCase):
                         if margin < 0:
                             self.assertIn("retard de 24 h", output)
 
-    def test_comparison_does_not_hide_failure(self):
+    def test_only_the_original_schedule_controls_exit_status(self):
         run = invoke("late", "--compare", "--json")
         self.assertEqual(run.returncode, 1)
         data = json.loads(run.stdout)
         self.assertTrue(data["two_thirds"]["passed"])
         self.assertFalse(data["passed"])
         self.assertEqual(data["gain_hours"], 408)
+
+        # A later alternative can fail even when the original passes.
+        case = json.loads((ROOT / "examples/late.json").read_bytes())
+        case.update(validity_days=20, first_attempt=10)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "early.json"
+            path.write_text(json.dumps(case), encoding="utf-8")
+            args = [sys.executable, "-S", "-m", "renewmargin", path, "--compare", "--plan"]
+            text = subprocess.run(args, cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8")
+            raw = subprocess.run([*args, "--json"], cwd=ROOT, timeout=10, capture_output=True)
+        self.assertEqual((text.returncode, raw.returncode), (0, 0))
+        original, alternative = text.stdout.split("Comparaison aux deux tiers")
+        self.assertIn("Échecs tolérés à J+10 — 8", original)
+        self.assertIn("Échecs tolérés à J+14 — 4", alternative)
+        self.assertIn("Variation de marge -96 h", alternative)
+        data = json.loads(raw.stdout)
+        self.assertTrue(data["passed"])
+        self.assertFalse(data["two_thirds"]["passed"])
+        self.assertEqual(data["gain_hours"], -96)
+        self.assertEqual(data["plan"]["shortfall_hours"], 0)
+        self.assertEqual(data["two_thirds"]["plan"]["shortfall_hours"], 24)
 
     def test_missing_file(self):
         # A local user may have created examples/missing.json.
