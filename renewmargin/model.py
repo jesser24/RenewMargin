@@ -1,17 +1,27 @@
 """Elapsed hours from issuance in UTC. No system clock or network."""
 
 from dataclasses import dataclass
-from typing import Union
 
 
 @dataclass(frozen=True)
 class Scenario:
     validity_days: int
-    first_attempt: Union[int, str]
+    first_attempt: int | str
     failures: int
     interval_hours: int
     deployment_hours: int
     minimum_hours: int
+
+    @property
+    def first_day(self) -> int:
+        if isinstance(self.first_attempt, int):
+            return self.first_attempt
+        return (2 * self.validity_days + 2) // 3
+
+    @property
+    def required_hours(self) -> int:
+        # Even with a zero threshold, deployment at expiry is too late.
+        return max(1, self.minimum_hours)
 
     def __post_init__(self):
         for name, value in vars(self).items():
@@ -37,13 +47,29 @@ class Result:
 
 def simulate(case: Scenario) -> Result:
     """The first success occurs after exactly 'failures' retry intervals."""
-    day = case.first_attempt
-    if day == "two_thirds":
-        day = (2 * case.validity_days + 2) // 3
-    first = day * 24
+    first = case.first_day * 24
     success = first + case.failures * case.interval_hours
     deployed = success + case.deployment_hours
     expiry = case.validity_days * 24
     margin = expiry - deployed
     return Result(first, success, deployed, expiry, margin, max(0, -margin),
-                  margin > 0 and margin >= case.minimum_hours)
+                  margin >= case.required_hours)
+
+
+@dataclass(frozen=True)
+class Plan:
+    """Independent limits. None means infeasible even with a zero value."""
+
+    latest_start_day: int | None
+    max_failures: int | None
+
+
+def plan(case: Scenario) -> Plan:
+    """Hold all other inputs fixed when solving for each limit."""
+    latest_success = case.validity_days * 24 - case.required_hours - case.deployment_hours
+    start_budget = latest_success - case.failures * case.interval_hours
+    retry_budget = latest_success - case.first_day * 24
+    return Plan(
+        latest_start_day=start_budget // 24 if start_budget >= 0 else None,
+        max_failures=retry_budget // case.interval_hours if retry_budget >= 0 else None,
+    )

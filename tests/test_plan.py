@@ -1,0 +1,64 @@
+"""Cross-check analytical limits against the forward simulation."""
+
+import unittest
+from dataclasses import replace
+from itertools import product
+
+from renewmargin.model import Scenario, plan, simulate
+
+
+BASE = Scenario(validity_days=64, first_attempt=60, failures=5,
+                interval_hours=24, deployment_hours=0, minimum_hours=48)
+
+
+class PlanTests(unittest.TestCase):
+    def test_late_schedule(self):
+        limits = plan(BASE)
+        self.assertEqual(limits.latest_start_day, 57)
+        self.assertEqual(limits.max_failures, 2)
+
+    def test_adjusted_schedule(self):
+        limits = plan(replace(BASE, first_attempt="two_thirds"))
+        self.assertEqual(limits.latest_start_day, 57)
+        self.assertEqual(limits.max_failures, 19)
+
+    def test_just_enough_time_at_issuance(self):
+        limits = plan(Scenario(2, 0, 0, 24, 0, 48))
+        self.assertEqual(limits.latest_start_day, 0)
+        self.assertEqual(limits.max_failures, 0)
+
+    def test_minimum_zero_still_requires_positive_margin(self):
+        limits = plan(Scenario(1, 0, 0, 1, 0, 0))
+        self.assertEqual(limits.latest_start_day, 0)
+        self.assertEqual(limits.max_failures, 23)
+
+    def test_infeasible_even_with_immediate_success(self):
+        limits = plan(Scenario(1, 0, 0, 1, 24, 0))
+        self.assertIsNone(limits.latest_start_day)
+        self.assertIsNone(limits.max_failures)
+
+    def test_no_start_for_given_failures_but_success_possible(self):
+        limits = plan(Scenario(1, 0, 1, 24, 0, 1))
+        self.assertIsNone(limits.latest_start_day)
+        self.assertEqual(limits.max_failures, 0)
+
+    def test_only_earlier_start_can_work(self):
+        limits = plan(Scenario(3, 3, 1, 12, 1, 1))
+        self.assertEqual(limits.latest_start_day, 2)
+        self.assertIsNone(limits.max_failures)
+
+    def test_limits_match_exhaustive_search(self):
+        cases = product((1, 2, 4), (0, 1, "two_thirds"), (0, 1, 4),
+                        (7, 24, 30), (0, 5, 24), (0, 1, 23, 48))
+        for values in cases:
+            case = Scenario(*values)
+            with self.subTest(case=case):
+                limits = plan(case)
+                days = range(case.validity_days + 1)
+                counts = range(case.validity_days * 24 // case.interval_hours + 1)
+                latest = max((d for d in days if simulate(
+                    replace(case, first_attempt=d)).passed), default=None)
+                most = max((n for n in counts if simulate(
+                    replace(case, failures=n)).passed), default=None)
+                self.assertEqual(limits.latest_start_day, latest)
+                self.assertEqual(limits.max_failures, most)
