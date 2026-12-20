@@ -62,19 +62,19 @@ class ReadmeTests(unittest.TestCase):
                 else:
                     self.assertIn("Bilan — 1/3", run.stdout)
 
-    def test_redirected_report_example(self):
+    def test_new_report_example(self):
         import tempfile
 
         args = ["examples/adjusted.json", "--also-days", "90,45", "--plan", "--json"]
-        self.assertIn("python3 -m renewmargin " + " ".join(args) + " > rapport.json", GUIDE)
+        self.assertIn("python3 -m renewmargin " + " ".join(args) + " --output rapport.json", GUIDE)
         with tempfile.TemporaryDirectory() as tmp:
             report = Path(tmp) / "rapport.json"
-            with report.open("wb") as stream:
-                run = subprocess.run(
-                    [sys.executable, "-S", "-m", "renewmargin", *args],
-                    cwd=ROOT, timeout=10, stdout=stream, stderr=subprocess.PIPE,
-                )
+            run = subprocess.run(
+                [sys.executable, "-S", "-m", "renewmargin", *args, "--output", report],
+                cwd=ROOT, timeout=10, capture_output=True,
+            )
             self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertFalse(run.stdout or run.stderr)
             data = json.loads(report.read_bytes())
             self.assertTrue(data["passed"])
             self.assertEqual([r["margin_hours"] for r in data["results"]], [384, 600, 240])

@@ -165,19 +165,19 @@ Utilisez des entiers strictement positifs séparés par des virgules sans espace
 
 ### Conserver le rapport de plusieurs durées
 
-La commande valide toutes les durées avant de commencer à écrire. Elle produit ensuite les résultats un par un pour limiter la mémoire nécessaire. La sortie JSON reste un seul document. Attendez la fin de la commande et vérifiez son code de sortie avant de lire le fichier.
-
-Pour enregistrer les résultats dans un nouveau fichier sous Linux ou macOS, choisissez un nom disponible. La redirection `>` remplace le contenu d’un fichier existant dès le lancement de la commande.
+Utilisez `--output` pour enregistrer un rapport sans écraser un fichier existant. La commande valide le scénario et toutes les durées avant de créer le fichier. Elle écrit les résultats un par un en UTF-8. Le rapport JSON reste un seul document. Le dossier de destination doit exister.
 
 ```sh
-python3 -m renewmargin examples/adjusted.json --also-days 90,45 --plan --json > rapport.json
+python3 -m renewmargin examples/adjusted.json --also-days 90,45 --plan --json --output rapport.json
 ```
 
-Le code attendu est **0** et le tableau `results` contient trois éléments. Un code **1** donne aussi un rapport complet, avec au moins un calendrier refusé. Un code **2** signale une entrée invalide. Dans ce cas, le diagnostic est envoyé sur la sortie d’erreur et le fichier redirigé reste vide.
+Sous PowerShell, utilisez `py -3` à la place de `python3`. Vérifiez `$LASTEXITCODE` dès la fin de la commande. Sous Linux ou macOS, utilisez `echo $?`. Avec un nom disponible, l’exemple renvoie **0** et laisse la sortie standard vide. Ouvrez `rapport.json` dans le dossier courant. Le tableau `results` donne les marges **+384 h, +600 h et +240 h** dans cet ordre. Retirez `--json` et choisissez un autre nom pour obtenir un rapport texte.
 
-Le code **3** indique que l’écriture du rapport a échoué. Vérifiez l’espace disponible ou, dans un pipeline, que la commande suivante lit encore la sortie. Avec `--json`, la sortie d’erreur contient un objet avec la clé `error`. La sortie standard peut déjà contenir une partie du rapport. Écartez cette copie et relancez la commande après correction.
+Attendez la fin de la commande avant de lire le fichier. Seuls les codes **0** et **1** indiquent un rapport complet. Le code **1** signale au moins un calendrier refusé. Un code **2** signale une entrée invalide et ne crée aucun rapport.
 
-Pour automatiser la lecture, acceptez uniquement les codes **0** et **1** avant de décoder le JSON. Vérifiez ensuite `passed` pour décider si le calendrier convient. Une redirection refusée par le terminal avant le lancement de Python relève du terminal et peut produire un autre code.
+Le code **3** indique un échec d’écriture. Si le nom est déjà pris, le fichier existant reste intact. Choisissez un autre nom. Si le disque est plein, un nouveau fichier peut être incomplet. Écartez ce résultat. Avec `--json`, lisez la clé `error` sur la sortie d’erreur pour identifier le problème.
+
+Sans `--output`, le rapport est envoyé sur la sortie standard. Dans un pipeline, la fermeture prématurée du lecteur peut aussi produire le code **3**. Évitez de combiner `--output` et une redirection `>`. Le terminal peut vider le fichier redirigé avant même de démarrer Python.
 
 ## Décrire un scénario
 
