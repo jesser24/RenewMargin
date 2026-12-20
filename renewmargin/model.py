@@ -80,3 +80,33 @@ def plan(case: Scenario) -> Plan:
         max_deployment_hours=deployment_budget if deployment_budget >= 0 else None,
         shortfall_hours=max(0, result.deployed_hour - latest_deployment),
     )
+
+
+@dataclass(frozen=True)
+class Attempt:
+    """Outcome of one attempt, plus the margin had it succeeded."""
+
+    number: int
+    hour: int
+    succeeded: bool
+    margin_if_success_hours: int
+    would_pass: bool
+
+
+def attempts(case: Scenario) -> tuple[Attempt, ...]:
+    """Show at most eight rows, preserving the cutoff even for huge retry counts."""
+    # The zero-based index is the number of failures before this attempt.
+    last = case.failures
+    indices = set(range(min(3, last + 1)))
+    indices.update(range(max(0, last - 2), last + 1))
+    cutoff = plan(case).max_failures
+    if cutoff is not None and cutoff < last:
+        indices.update((cutoff, cutoff + 1))
+
+    rows = []
+    for index in sorted(indices):
+        hour = case.first_day * 24 + index * case.interval_hours
+        margin = case.validity_days * 24 - hour - case.deployment_hours
+        rows.append(Attempt(index + 1, hour, index == last, margin,
+                            margin >= case.required_hours))
+    return tuple(rows)
