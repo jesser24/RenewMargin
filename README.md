@@ -230,7 +230,9 @@ Le contrôle limite les imports des sous-processus de simulation au projet et à
 
 Les tests rejouent aussi les huit exemples avec le module et l’archive sous surveillance des événements Python `socket.*`. Une tentative détectée fait échouer le test, même si le programme intercepte l’erreur. Cette vérification couvre les appels signalés par Python. Le système d’exploitation peut appliquer des restrictions réseau supplémentaires.
 
-Un contrôle réussi renvoie le code **0** et écrit un objet JSON sur la sortie standard. Le champ `tests` contient le nombre de tests exécutés. Les champs `examples` et `comparisons` indiquent le nombre de scénarios et de comparaisons entre versions. Le contrôle exige au moins un test, sans test ignoré ni échec attendu. Les scénarios qui doivent être refusés font l’objet de tests ordinaires qui vérifient explicitement le code de refus.
+Un contrôle réussi renvoie le code **0** et écrit un objet JSON sur la sortie standard. Le champ `tests` contient le nombre de tests exécutés et `tests_by_module` donne leur répartition par module. Les champs `examples` et `comparisons` indiquent le nombre de scénarios et de comparaisons entre versions.
+
+Chaque module de la liste `REQUIRED_MODULES` doit avoir exécuté au moins un test. Le contrôle refuse les tests ignorés, les échecs attendus et les totaux incohérents. Par exemple, si le message signale `No tests ran in: test_model`, vérifiez que `tests/test_model.py` est présent et contient des tests reconnus par `unittest`. Des tests supplémentaires dans un autre fichier ne compensent pas un module manquant. Les scénarios qui doivent être refusés font l’objet de tests ordinaires qui vérifient explicitement le code de refus.
 
 Un échec renvoie **1** avec `ok` à `false` et une indication dans `error`. Les journaux des tests vont sur la sortie d’erreur. Pour conserver le résultat dans un pipeline, redirigez uniquement la sortie standard et laissez le pipeline vérifier le code de retour.
 
