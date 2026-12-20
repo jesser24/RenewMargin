@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -65,10 +66,15 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(data["gain_hours"], 408)
 
     def test_missing_file(self):
-        run = invoke("missing", "--json")
+        # A local user may have created examples/missing.json.
+        with tempfile.TemporaryDirectory() as tmp:
+            run = subprocess.run(
+                [sys.executable, "-S", "-m", "renewmargin", Path(tmp) / "missing.json", "--json"],
+                cwd=ROOT, capture_output=True, timeout=10,
+            )
         self.assertEqual(run.returncode, 2)
         self.assertEqual(run.stdout, b"")
-        self.assertIn("error", json.loads(run.stderr))
+        self.assertIn("introuvable", json.loads(run.stderr)["error"])
 
     def test_comparison_text(self):
         run = invoke("late", "--compare")
