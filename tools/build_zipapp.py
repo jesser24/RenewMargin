@@ -10,6 +10,14 @@ MODULES = ("__init__.py", "__main__.py", "config.py", "model.py")
 LAUNCHER = b'import runpy\nrunpy.run_module("renewmargin", run_name="__main__")\n'
 
 
+def entry(name: str) -> ZipInfo:
+    """Keep the same ZIP header even if the build host uses DOS attributes."""
+    info = ZipInfo(name)
+    info.create_system = 3  # Unix file mode, independent of the host OS.
+    info.external_attr = 0o600 << 16
+    return info
+
+
 def build() -> Path:
     destination = Path("dist") / "renewmargin.pyz"
     destination.parent.mkdir(exist_ok=True)
@@ -19,12 +27,12 @@ def build() -> Path:
     try:
         with temp, ZipFile(temp, "w") as archive:
             # ZipInfo uses a fixed date. Stored entries avoid compression differences.
-            archive.writestr(ZipInfo("__main__.py"), LAUNCHER)
+            archive.writestr(entry("__main__.py"), LAUNCHER)
             for name in MODULES:
                 member = f"renewmargin/{name}"
                 source = (ROOT / member).read_text(encoding="utf-8")
                 compile(source, member, "exec")
-                archive.writestr(ZipInfo(member), source.encode("utf-8"))
+                archive.writestr(entry(member), source.encode("utf-8"))
         path.replace(destination)
     finally:
         path.unlink(missing_ok=True)

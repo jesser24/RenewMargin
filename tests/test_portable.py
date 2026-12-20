@@ -6,8 +6,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from zipfile import ZipFile
+from unittest.mock import patch
+from zipfile import ZipFile, ZipInfo
 
+from tools import build_zipapp
 from tools.check_release import EXPECTED
 
 
@@ -41,6 +43,31 @@ class PortableTests(unittest.TestCase):
         before = self.archive.read_bytes()
         self.build()
         self.assertEqual(self.archive.read_bytes(), before)
+
+    def test_zip_entry_ignores_host_defaults(self):
+        def dos_entry(name):
+            entry = ZipInfo(name)
+            entry.create_system = 0
+            entry.external_attr = 32
+            return entry
+
+        with patch.object(build_zipapp, "ZipInfo", dos_entry):
+            info = build_zipapp.entry("module.py")
+        self.assertEqual((info.create_system, info.external_attr), (3, 0o600 << 16))
+
+    def test_crlf_checkout_builds_identical_archive(self):
+        checkout = self.work / "crlf"
+        (checkout / "tools").mkdir(parents=True)
+        (checkout / "renewmargin").mkdir()
+        for path in [BUILDER, *(ROOT / "renewmargin").glob("*.py")]:
+            content = path.read_text(encoding="utf-8").replace("\n", "\r\n")
+            (checkout / path.relative_to(ROOT)).write_bytes(content.encode("utf-8"))
+        subprocess.run(
+            [sys.executable, "-I", "-S", "tools/build_zipapp.py"], cwd=checkout,
+            check=True, capture_output=True, timeout=10,
+        )
+        self.assertEqual((checkout / "dist/renewmargin.pyz").read_bytes(),
+                         self.archive.read_bytes())
 
     def test_movable_archive_and_relative_scenario(self):
         folder = self.work / "données de test"
