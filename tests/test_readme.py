@@ -20,6 +20,74 @@ REPORTS = PAGES["docs/rapports.md"]
 
 
 class ReadmeTests(unittest.TestCase):
+    def test_documentation_links_resolve_inside_checkout(self):
+        for page, source in PAGES.items():
+            if page != "README.md":
+                self.assertIn(f"]({page})", README)
+                self.assertIn("](../README.md)", source)
+            for link in re.findall(r"\]\(([^)]+)\)", source):
+                if "://" in link:
+                    continue
+                with self.subTest(page=page, link=link):
+                    target = ((ROOT / page).parent / link).resolve()
+                    self.assertTrue(target.is_relative_to(ROOT))
+                    self.assertTrue(target.exists(), target)
+
+    def test_quickstart_commands_agree(self):
+        for language, launcher in (("sh", "python3"), ("powershell", "py -3")):
+            with self.subTest(language=language):
+                commands = re.findall(r"```" + language + r"\n(.*?)```", README, re.DOTALL)[0]
+                self.assertEqual(commands.splitlines(), [
+                    f"{launcher} --version",
+                    f"{launcher} -m unittest discover -s tests -v",
+                    f"{launcher} -m renewmargin examples/adjusted.json",
+                ])
+        run = subprocess.run(
+            [sys.executable, "-S", "-m", "renewmargin", "examples/adjusted.json"],
+            cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8",
+        )
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn(run.stdout.splitlines()[-1], README)
+
+    def test_walkthrough_reaches_the_threshold_by_changing_only_first_day(self):
+        case = json.loads((ROOT / "examples/late.json").read_bytes())
+        self.assertIn("python3 -m renewmargin mon-scenario.json --plan", README)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mon-scenario.json"
+            for day, status, margin in ((60, 1, -24), (57, 0, 48)):
+                with self.subTest(day=day):
+                    case["first_attempt"] = day
+                    path.write_text(json.dumps(case), encoding="utf-8")
+                    run = subprocess.run(
+                        [sys.executable, "-S", "-m", "renewmargin", path, "--plan"],
+                        cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8",
+                    )
+                    self.assertEqual(run.returncode, status, run.stderr)
+                    self.assertIn(f"Marge {margin:+d} h", run.stdout)
+                    self.assertIn("Dernier départ possible pour le nombre d’échecs prévu — J+57",
+                                  run.stdout)
+                    self.assertIn(f"{margin:+d} h", README)
+
+    def test_json_guide_matches_each_documented_field(self):
+        self.assertIn("python3 -m renewmargin examples/late.json --compare --json", REPORTS)
+        run = subprocess.run(
+            [sys.executable, "-S", "-m", "renewmargin", "examples/late.json", "--compare", "--json"],
+            cwd=ROOT, timeout=10, capture_output=True,
+        )
+        self.assertEqual(run.returncode, 1, run.stderr)
+        data = json.loads(run.stdout)
+        rows = re.findall(r"^\| `([a-z_.]+)` \| ([^|]+) \|", REPORTS, re.MULTILINE)
+        self.assertEqual(len(rows), 10)
+        self.assertEqual(len(dict(rows)), len(rows))
+        for field, cell in rows:
+            with self.subTest(field=field):
+                value = data
+                for key in field.split("."):
+                    value = value[key]
+                expected = json.loads(cell.strip("`").lstrip("+").replace("−", "-"))
+                self.assertIs(type(value), type(expected))
+                self.assertEqual(value, expected)
+
     def test_scenario_matches_example(self):
         blocks = re.findall(r"```json\n(.*?)```", README, flags=re.DOTALL)
         self.assertEqual(len(blocks), 1)
