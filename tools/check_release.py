@@ -45,6 +45,23 @@ class CheckError(Exception):
     """The build or one of its examples violates the release contract."""
 
 
+def read_report(raw, label):
+    """Reject ambiguous output, including duplicate fields in nested plans."""
+    def unique(pairs):
+        record = dict(pairs)
+        if len(record) != len(pairs):
+            raise CheckError(f"{label}: duplicate JSON field")
+        return record
+
+    def invalid_number(_):
+        raise CheckError(f"{label}: non-standard JSON number")
+
+    try:
+        return json.loads(raw, object_pairs_hook=unique, parse_constant=invalid_number)
+    except (ValueError, RecursionError):
+        raise CheckError(f"{label}: invalid JSON") from None
+
+
 def child_environment():
     """Keep nested python -m calls on the checkout under test."""
     root = str(ROOT)
@@ -96,7 +113,7 @@ def check_response(name, run, as_json):
         if lines[-1] != expected:
             raise CheckError(f"{name}: incorrect text margin or verdict")
         return
-    data = json.loads(body)
+    data = read_report(body, name)
     if not isinstance(data, dict):
         raise CheckError(f"{name}: expected a JSON object")
     if status == 2:
@@ -162,7 +179,7 @@ def run_tests():
     )
     if suite.returncode:
         raise CheckError("Unit tests failed")
-    counts = json.loads(suite.stdout)
+    counts = read_report(suite.stdout, "test summary")
     keys = ("tests", "skipped", "expected_failures")
     if not isinstance(counts, dict) or any(
         type(counts.get(k)) is not int or counts[k] < 0 for k in keys

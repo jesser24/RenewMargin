@@ -70,6 +70,10 @@ class ReleaseTests(TestCase):
     def test_accepts_expected_negative_scenario(self):
         valid = detailed_result(1, -24, 384, (9, 67), (91, 21))
         gate.check_response("late", valid, True)
+        for field in (b'"passed"', b'"min_validity_days"'):
+            raw = valid.stdout.replace(field, field + b': null, ' + field)
+            with self.subTest(field=field), self.assertRaisesRegex(gate.CheckError, "duplicate"):
+                gate.check_response("late", result(1, raw), True)
         for change in ({"gain_hours": 407}, {"gain_hours": 408.0}, {"two_thirds": None},
                        {"two_thirds": {"passed": False, "margin_hours": 384}},
                        {"two_thirds": {"passed": True, "margin_hours": 385}}):
@@ -116,6 +120,7 @@ class ReleaseTests(TestCase):
         expected = "deployment_hours exige un entier >= 0"
         gate.check_response("invalid", result(2, err=json.dumps({"error": expected})), True)
         for error in (b"{}", b'{"error":["deployment_hours"]}',
+                      b'{"error":"other","error":"deployment_hours exige un entier >= 0"}',
                       b'{"error":"deployment_hours"}', b'{"error":"unknown deployment_hours"}',
                       json.dumps({"error": expected, "path": "synthetic.json"}),
                       json.dumps({"error": expected + " synthetic.json"})):
@@ -220,6 +225,13 @@ class ReleaseTests(TestCase):
         self.assertIn("No test modules", json.loads(log.getvalue())["error"])
 
     def test_incomplete_or_invalid_counts_stop_release(self):
+        summary_text = json.dumps(suite_counts())
+        for raw in ('{"skipped": 1, ' + summary_text[1:],
+                    '{"extra": NaN, ' + summary_text[1:], "[" * 2000, b"\xff"):
+            with self.subTest(raw=str(raw)[:25]), patch.object(
+                    gate.subprocess, "run", return_value=result(0, raw)
+            ), self.assertRaisesRegex(gate.CheckError, "test summary"):
+                gate.run_tests()
         for summary in (
             {"tests": 0, "skipped": 0, "expected_failures": 0},
             {"tests": 2, "skipped": 1, "expected_failures": 0},
