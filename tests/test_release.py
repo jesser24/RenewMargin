@@ -18,6 +18,13 @@ def result(code, out=b"", err=b""):
     return CompletedProcess([], code, stdout=out, stderr=err)
 
 
+def suite_counts(**changes):
+    modules = dict.fromkeys(gate.REQUIRED_MODULES, 1)
+    modules.update(changes)
+    return {"tests": sum(modules.values()), "tests_by_module": modules,
+            "skipped": 0, "expected_failures": 0}
+
+
 class ReleaseTests(TestCase):
     def test_import_root_cannot_expand_into_several_paths(self):
         with patch.object(gate, "ROOT", Path("one" + os.pathsep + "two")), \
@@ -37,7 +44,7 @@ class ReleaseTests(TestCase):
             self.assertEqual(json.loads(run.stdout)["margin_hours"], 384)
 
     def test_test_runner_passes_only_project_imports_to_nested_commands(self):
-        summary = {"tests": 1, "skipped": 0, "expected_failures": 0}
+        summary = suite_counts()
         with patch.dict(os.environ, PYTHONPATH="external", PYTHONHOME="other", PYTHONVERBOSE="1"), \
                 patch.object(gate.subprocess, "run", return_value=result(0, json.dumps(summary))) as call:
             gate.run_tests()
@@ -134,12 +141,35 @@ class ReleaseTests(TestCase):
                 self.assertIs(json.loads(log.getvalue())["ok"], False)
                 build.assert_not_called()
 
+    def test_missing_module_stops_release_even_if_total_is_unchanged(self):
+        for module in gate.REQUIRED_MODULES:
+            summary = suite_counts()
+            summary["tests_by_module"]["test_extra"] = summary["tests_by_module"].pop(module)
+            with self.subTest(module=module), patch.object(
+                    gate.subprocess, "run", return_value=result(0, json.dumps(summary))
+            ), patch.object(gate, "check_examples") as build, redirect_stdout(StringIO()) as log:
+                self.assertEqual(gate.main(), 1)
+                self.assertIn(module, json.loads(log.getvalue())["error"])
+                build.assert_not_called()
+
+    def test_module_counts_must_be_positive_integers_and_match_total(self):
+        valid = suite_counts()
+        for summary in (
+            suite_counts(test_cli=0), suite_counts(test_model=True), suite_counts(test_plan=-1),
+            {**valid, "tests": valid["tests"] + 1}, {**valid, "tests_by_module": []},
+        ):
+            with self.subTest(summary=summary), patch.object(
+                    gate.subprocess, "run", return_value=result(0, json.dumps(summary))
+            ), self.assertRaises(gate.CheckError):
+                gate.run_tests()
+
     def test_success_reports_measured_count(self):
-        summary = {"tests": 17, "skipped": 0, "expected_failures": 0}
+        summary = suite_counts(test_extra=7)
         with patch.object(gate.subprocess, "run", return_value=result(0, json.dumps(summary))), \
                 patch.object(gate, "check_examples", return_value=16), \
                 redirect_stdout(StringIO()) as log:
             self.assertEqual(gate.main(), 0)
             self.assertEqual(json.loads(log.getvalue()), {
-                "ok": True, "tests": 17, "examples": 8, "comparisons": 16,
+                "ok": True, "tests": summary["tests"], "tests_by_module": summary["tests_by_module"],
+                "examples": 8, "comparisons": 16,
             })

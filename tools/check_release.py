@@ -9,6 +9,11 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+# Keep this independent of discovery so an incomplete archive cannot pass.
+REQUIRED_MODULES = frozenset({
+    "test_attempts", "test_cli", "test_config", "test_diagnostics", "test_durations",
+    "test_model", "test_plan", "test_portable", "test_readme", "test_release",
+})
 # Expected process status and signed hours from the acceptance scenarios.
 EXPECTED = {
     "control": (0, 600),
@@ -104,18 +109,29 @@ def run_tests():
     if counts["skipped"] or counts["expected_failures"]:
         raise CheckError(f"Skipped tests: {counts['skipped']}, "
                          f"expected failures: {counts['expected_failures']}")
-    return counts["tests"]
+    modules = counts.get("tests_by_module")
+    if not isinstance(modules, dict) or any(
+        type(value) is not int or value < 1 for value in modules.values()
+    ):
+        raise CheckError("Invalid test counts by module")
+    missing = REQUIRED_MODULES.difference(modules)
+    if missing:
+        raise CheckError("No tests ran in: " + ", ".join(sorted(missing)))
+    if sum(modules.values()) != counts["tests"]:
+        raise CheckError("Test total differs from module counts")
+    return modules
 
 
 def main():
     try:
-        tests = run_tests()
+        modules = run_tests()
         with tempfile.TemporaryDirectory() as tmp:
             count = check_examples(Path(tmp))
     except (CheckError, OSError, subprocess.TimeoutExpired, ValueError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))
         return 1
-    print(json.dumps({"ok": True, "tests": tests, "examples": len(EXPECTED), "comparisons": count}))
+    print(json.dumps({"ok": True, "tests": sum(modules.values()), "tests_by_module": modules,
+                      "examples": len(EXPECTED), "comparisons": count}, sort_keys=True))
     return 0
 
 
