@@ -21,8 +21,8 @@ class ReadmeTests(unittest.TestCase):
 
     def test_demo_outputs(self):
         expected = re.findall(r"```text\n(.*?)```", GUIDE, flags=re.DOTALL)
-        self.assertEqual(len(expected), 2)
-        for option, output in zip(("--compare", "--plan"), expected):
+        self.assertEqual(len(expected), 3)
+        for option, output in zip(("--compare", "--plan", "--attempts"), expected, strict=True):
             with self.subTest(option=option):
                 self.assertIn(f"python3 -m renewmargin examples/late.json {option}", GUIDE)
                 run = subprocess.run(

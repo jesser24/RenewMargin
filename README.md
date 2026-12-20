@@ -112,6 +112,32 @@ Pour distinguer le retard de la marge manquante, exécutez `python3 -m renewmarg
 
 L’option `--plan` ne change ni le fichier ni le code de sortie. Avec `--compare`, le plan porte uniquement sur le scénario d’origine.
 
+## Repérer la dernière tentative qui aurait suffi
+
+```sh
+python3 -m renewmargin examples/late.json --attempts
+```
+
+```text
+Émission J+0 | Échéance J+64 00 h
+Première tentative J+60 00 h | Échecs 5 | Intervalle 24 h
+Succès J+65 00 h | Déploiement J+65 00 h
+ÉCHEC | Marge -24 h (retard de 24 h) | Seuil 48 h
+Essai | Heure | Résultat simulé | Marge si succès | Contrôle si succès
+1 | J+60 00 h | échec | +96 h | accepté
+2 | J+61 00 h | échec | +72 h | accepté
+3 | J+62 00 h | échec | +48 h | accepté
+4 | J+63 00 h | échec | +24 h | refusé
+5 | J+64 00 h | échec | +0 h | refusé
+6 | J+65 00 h | succès | -24 h | refusé
+```
+
+La troisième tentative échoue à J+62. Si elle avait réussi, le déploiement immédiat aurait laissé exactement les 48 heures exigées. À J+63, même un succès n’aurait laissé que 24 heures. Le sixième essai réussit à J+65 et le calendrier est refusé avec le code **1**.
+
+La colonne « Résultat simulé » décrit ce qui arrive dans le scénario. Les deux dernières colonnes indiquent ce qui se passerait si le renouvellement réussissait à cette tentative, en conservant le délai de déploiement du fichier. Pour les longues séries, la commande affiche les trois premiers et les trois derniers essais, ainsi que les deux essais de part et d’autre du seuil lorsque celui-ci est franchi. Elle indique les lignes omises et affiche au plus huit essais par calendrier.
+
+Avec `--attempts --json`, le tableau `attempts` contient le numéro à partir de 1 (`number`), l’heure depuis l’émission (`hour`), le succès simulé (`succeeded`), la marge après déploiement si cet essai réussissait (`margin_if_success_hours`) et le verdict correspondant (`would_pass`). Le champ `omitted_attempts` compte les essais omis. Avec `--compare`, le calendrier alternatif dispose de son propre tableau dans `two_thirds`. Avec `--also-days`, chaque durée dispose de ses propres résultats.
+
 ## Rejouer le même incident sur plusieurs durées
 
 Le fichier [control.json](examples/control.json) décrit une validité de 90 jours avec cinq échecs quotidiens et un seuil de 48 heures. Pour vérifier ce qui se passerait avec 64 et 45 jours, conservez ce fichier et lancez la commande suivante.
