@@ -43,6 +43,8 @@ Attendez la fin de la commande avant de lire le fichier. Seuls les codes **0** e
 
 Le code **3** indique un échec d’écriture. Si le nom est déjà pris, le fichier existant reste intact. Choisissez un autre nom. Si le disque est plein, un nouveau fichier peut être incomplet. Écartez ce résultat. Avec `--json`, lisez la clé `error` sur la sortie d’erreur pour identifier le problème.
 
+Si un élément du chemin est un fichier, choisissez un dossier existant comme parent du rapport. Pour une destination en lecture seule, choisissez un autre emplacement accessible en écriture. Si le chemin est trop long, essayez un nom court dans le dossier courant. Le diagnostic ne reprend pas le chemin saisi.
+
 Sans `--output`, le rapport est envoyé sur la sortie standard. Dans un pipeline, la fermeture prématurée du lecteur peut aussi produire le code **3**. Évitez de combiner `--output` et une redirection `>`. Le terminal peut vider le fichier redirigé avant même de démarrer Python.
 
 ## Corriger une erreur de commande

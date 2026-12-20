@@ -247,6 +247,14 @@ def main(argv=None) -> int:
         message = "Écriture du rapport impossible"
         if exc.errno == errno.ENOSPC:
             message += " — espace insuffisant"
+        elif exc.errno == errno.ENAMETOOLONG:
+            message += " — raccourcissez le chemin de destination"
+        elif exc.errno == errno.ENOTDIR:
+            message += " — un élément du chemin n’est pas un dossier"
+        elif exc.errno == errno.EROFS:
+            message += " — destination en lecture seule"
+        elif exc.errno == errno.EISDIR:
+            message += " — indiquez un nom de fichier dans ce dossier"
         elif isinstance(exc, FileExistsError):
             message += " — le fichier existe déjà, choisissez un autre nom"
         elif isinstance(exc, FileNotFoundError):

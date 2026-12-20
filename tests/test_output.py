@@ -86,6 +86,25 @@ class OutputTests(unittest.TestCase):
         self.assertNotIn(b"synthetic", run.stderr)
         self.assertFalse(dest.parent.exists())
 
+        # A regular file in place of a parent directory must remain intact.
+        dest.parent.write_bytes(b"original")
+        run = invoke(VALID, "--output", dest, "--json")
+        self.assertEqual(run.returncode, 3)
+        self.assertNotIn(b"synthetic", run.stderr)
+        self.assertTrue(json.loads(run.stderr)["error"])
+        self.assertEqual(dest.parent.read_bytes(), b"original")
+
+        # Hosts map path failures differently. Exercise each errno directly.
+        for number, hint in ((errno.ENOTDIR, "pas un dossier"), (errno.EROFS, "lecture seule"),
+                             (errno.ENAMETOOLONG, "raccourcissez"), (errno.EISDIR, "nom de fichier")):
+            failure = OSError(number, "synthetic", str(dest))
+            with self.subTest(number=number), patch("builtins.open", side_effect=failure), \
+                    redirect_stderr(StringIO()) as err, redirect_stdout(StringIO()) as out:
+                self.assertEqual(main([str(VALID), "--output", str(dest), "--json"]), 3)
+                self.assertFalse(out.getvalue())
+                self.assertNotIn("synthetic", err.getvalue())
+                self.assertIn(hint, json.loads(err.getvalue())["error"])
+
     def test_file_output_does_not_require_stdout(self):
         with redirect_stdout(None):
             self.assertEqual(main([str(VALID), "--output", str(self.file)]), 0)
