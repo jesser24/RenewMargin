@@ -53,3 +53,24 @@ class ReleaseTests(TestCase):
                 redirect_stdout(log):
             self.assertEqual(gate.main(), 1)
         self.assertIs(json.loads(log.getvalue())["ok"], False)
+
+    def test_missing_invalid_example_fails_before_build(self):
+        def available(path):
+            return path.name != "invalid.json"
+
+        with patch.object(gate.Path, "is_file", available), \
+                patch.object(gate, "execute") as build, \
+                self.assertRaisesRegex(gate.CheckError, "invalid.json"):
+            gate.check_examples(gate.ROOT)
+        build.assert_not_called()
+
+    def test_other_input_error_is_not_the_negative_fixture(self):
+        with self.assertRaises(gate.CheckError):
+            gate.check_response("invalid", result(2, err=b'{"error":"missing file"}'), True)
+
+    def test_missing_test_directory_is_not_a_pass(self):
+        log = StringIO()
+        with patch.object(gate.Path, "glob", return_value=iter(())), \
+                redirect_stdout(log):
+            self.assertEqual(gate.main(), 1)
+        self.assertIn("No test modules", json.loads(log.getvalue())["error"])

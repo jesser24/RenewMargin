@@ -41,13 +41,16 @@ def check_response(name, run, as_json):
         if not isinstance(data, dict):
             raise CheckError(f"{name}: expected a JSON object")
         if status == 2:
-            if not data.get("error"):
+            if "deployment_hours" not in str(data.get("error", "")):
                 raise CheckError(f"{name}: missing input error")
         elif data.get("margin_hours") != margin or data.get("passed") is not (status == 0):
             raise CheckError(f"{name}: incorrect margin or verdict")
 
 
 def check_examples(folder):
+    for name in EXPECTED:
+        if not (ROOT / "examples" / f"{name}.json").is_file():
+            raise CheckError(f"Missing example: {name}.json")
     build = execute([sys.executable, "-I", "-S", ROOT / "tools/build_zipapp.py"], folder)
     if build.returncode:
         raise CheckError("Could not build the portable CLI")
@@ -68,6 +71,8 @@ def check_examples(folder):
 
 def main():
     try:
+        if not any((ROOT / "tests").glob("test_*.py")):
+            raise CheckError("No test modules found")
         # Keep test logs separate from the machine-readable summary.
         suite = subprocess.run(
             [sys.executable, "-S", "-m", "unittest", "discover", "-s", "tests"],
