@@ -7,13 +7,15 @@ from pathlib import Path
 from .model import Scenario
 
 MAX_BYTES = 65536
+FIELDS = frozenset(field.name for field in fields(Scenario))
 
 
 def _unique_pairs(pairs):
     values = {}
-    for key, value in pairs:
+    for position, (key, value) in enumerate(pairs, start=1):
         if key in values:
-            raise ValueError(f"clé répétée {ascii(key)}")
+            label = key if key in FIELDS else f"en position {position}"
+            raise ValueError(f"clé répétée {label}")
         values[key] = value
     return values
 
@@ -25,22 +27,33 @@ def _integer(raw):
 
 
 def load_scenario(path: Path) -> Scenario:
-    if not path.is_file():
-        raise ValueError("fichier local introuvable ou non ordinaire")
-    with path.open("rb") as stream:
-        raw = stream.read(MAX_BYTES + 1)
+    try:
+        if not path.is_file():
+            raise ValueError("fichier local introuvable ou non ordinaire")
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_BYTES + 1)
+    except PermissionError:
+        raise ValueError("accès refusé au fichier du scénario") from None
+    except OSError:
+        raise ValueError("lecture du fichier du scénario impossible") from None
     if len(raw) > MAX_BYTES:
         raise ValueError("fichier de plus de 64 Kio")
     try:
         data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique_pairs,
                           parse_int=_integer)
+    except UnicodeDecodeError:
+        raise ValueError("fichier illisible en UTF-8") from None
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"JSON invalide à la ligne {exc.lineno}, colonne {exc.colno}") from None
     except RecursionError as exc:
         raise ValueError("JSON trop imbriqué") from exc
     if not isinstance(data, dict):
         raise ValueError("un objet JSON est attendu")
-    names = {field.name for field in fields(Scenario)}
-    if data.keys() - names:
-        raise ValueError(f"champ inconnu {ascii(min(data.keys() - names))}")
-    if names - data.keys():
-        raise ValueError(f"champ manquant {min(names - data.keys())}")
+    # Report where to look without copying arbitrary file content into CI logs.
+    for position, key in enumerate(data, start=1):
+        if key not in FIELDS:
+            raise ValueError(f"champ inconnu en position {position}")
+    missing = FIELDS - data.keys()
+    if missing:
+        raise ValueError(f"champ manquant {min(missing)}")
     return Scenario(**data)

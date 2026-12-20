@@ -54,3 +54,29 @@ class DiagnosticsTests(unittest.TestCase):
         run = cli(VALID, "--", "--json")
         self.assertEqual(run.returncode, 2)
         self.assertIn(b"--also-days", run.stderr)
+
+    def test_scenario_keys_never_fill_logs_or_echo_unknown_fields(self):
+        import tempfile
+
+        cases = [
+            ({"synthetic_" + "x" * 64000: 0}, "champ inconnu en position 1"),
+            ({"failures": 0, "synthetic_\n": 0}, "champ inconnu en position 2"),
+            ('{"synthetic_":1,"synthetic_":0}', "clé répétée en position 2"),
+            ('{"failures":1,"failures":0}', "clé répétée failures"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scenario.json"
+            for data, expected in cases:
+                raw = data if isinstance(data, str) else json.dumps(data)
+                path.write_text(raw, encoding="utf-8")
+                for flags in ([], ["--json"]):
+                    with self.subTest(expected=expected, flags=flags):
+                        run = cli(path, *flags)
+                        self.assertEqual(run.returncode, 2)
+                        self.assertEqual(run.stdout, b"")
+                        self.assertLess(len(run.stderr), 160)
+                        self.assertEqual(len(run.stderr.splitlines()), 1)
+                        self.assertNotIn(b"synthetic_", run.stderr)
+                        message = (json.loads(run.stderr)["error"] if flags
+                                   else run.stderr.decode())
+                        self.assertIn(expected, message)

@@ -53,3 +53,21 @@ class ConfigTests(unittest.TestCase):
     def test_missing_file(self):
         with self.assertRaises(ValueError):
             load_scenario(self.path)
+
+    def test_malformed_json_reports_line_and_column(self):
+        with self.assertRaisesRegex(ValueError, "ligne 3, colonne 1"):
+            self.decode(b'{\n  "failures":\n}')
+
+    def test_bad_encoding_reports_utf8(self):
+        with self.assertRaisesRegex(ValueError, "UTF-8"):
+            self.decode(b'{"failures":"\xff"}')
+
+    def test_read_error_does_not_expose_path(self):
+        from unittest.mock import patch
+
+        self.path.write_bytes(b"{}")
+        denied = PermissionError(13, "denied", "synthetic-path")
+        with patch.object(Path, "open", side_effect=denied), \
+                self.assertRaisesRegex(ValueError, "accès refusé") as failure:
+            load_scenario(self.path)
+        self.assertNotIn("synthetic-path", str(failure.exception))
