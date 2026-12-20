@@ -17,6 +17,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(limits.latest_start_day, 57)
         self.assertEqual(limits.max_failures, 2)
         self.assertEqual(limits.max_interval_hours, 9)
+        self.assertEqual(limits.min_validity_days, 67)
         self.assertEqual(simulate(replace(BASE, interval_hours=9)).margin_hours, 51)
         self.assertEqual(simulate(replace(BASE, interval_hours=10)).margin_hours, 46)
 
@@ -25,6 +26,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(limits.latest_start_day, 57)
         self.assertEqual(limits.max_failures, 19)
         self.assertEqual(limits.max_interval_hours, 91)
+        self.assertEqual(limits.min_validity_days, 21)
 
     def test_just_enough_time_at_issuance(self):
         limits = plan(Scenario(2, 0, 0, 24, 0, 48))
@@ -36,6 +38,8 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(limits.latest_start_day, 0)
         self.assertEqual(limits.max_failures, 23)
         self.assertIsNone(limits.max_interval_hours)
+        self.assertEqual(limits.min_validity_days, 1)
+        self.assertEqual(plan(Scenario(1, "two_thirds", 0, 1, 0, 0)).min_validity_days, 3)
         for failures, maximum in ((1, 23), (23, 1), (24, None)):
             with self.subTest(failures=failures):
                 case = Scenario(1, 0, failures, 1, 0, 0)
@@ -71,6 +75,11 @@ class PlanTests(unittest.TestCase):
                     replace(case, failures=n)).passed), default=None)
                 self.assertEqual(limits.latest_start_day, latest)
                 self.assertEqual(limits.max_failures, most)
+                # This grid needs at most 8 full days after the first try.
+                shortest = next(d for d in range(1, 25) if simulate(
+                    replace(case, validity_days=d)).passed)
+                self.assertEqual(limits.min_validity_days, shortest)
+                self.assertEqual(case.validity_days >= shortest, simulate(case).passed)
                 if case.failures:
                     intervals = range(1, case.validity_days * 24 + 1)
                     longest = max((h for h in intervals if simulate(

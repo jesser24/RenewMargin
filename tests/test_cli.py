@@ -129,6 +129,7 @@ runpy.run_module("renewmargin", run_name="__main__")
             "latest_start_day": 57, "max_failures": 2,
             "max_interval_hours": 9,
             "max_deployment_hours": None, "shortfall_hours": 72,
+            "min_validity_days": 67,
         })
         adjusted = invoke("adjusted", "--json", "--plan")
         self.assertEqual(data["two_thirds"]["plan"], json.loads(adjusted.stdout)["plan"])
@@ -145,6 +146,7 @@ runpy.run_module("renewmargin", run_name="__main__")
             "latest_start_day": 59, "max_failures": None,
             "max_interval_hours": None,
             "max_deployment_hours": 48, "shortfall_hours": 1,
+            "min_validity_days": 65,
         })
 
     def test_plan_text_distinguishes_zero_from_infeasible(self):
@@ -207,6 +209,8 @@ runpy.run_module("renewmargin", run_name="__main__")
         self.assertEqual([r["plan"]["max_deployment_hours"] for r in rows], [552, None, None])
         self.assertEqual([r["plan"]["max_interval_hours"] for r in rows], [134, 9, None])
         alternatives = [r["two_thirds"]["plan"] for r in rows]
+        self.assertEqual([r["plan"]["min_validity_days"] for r in rows], [67] * 3)
+        self.assertEqual([p["min_validity_days"] for p in alternatives], [21] * 3)
         self.assertEqual([p["max_interval_hours"] for p in alternatives], [134, 91, 62])
         self.assertEqual([p["shortfall_hours"] for p in alternatives], [0, 0, 0])
         self.assertTrue(all(r["two_thirds"]["passed"] for r in rows))

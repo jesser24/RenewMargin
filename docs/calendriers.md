@@ -27,7 +27,7 @@ Le plan fait varier un seul paramètre à la fois.
 - **Si le départ à J+60 et les cinq échecs restent fixes**, quel intervalle choisir ? Répartissez les 48 heures disponibles entre les cinq intervalles. Avec des heures entières, le maximum est de **9 h**. Il reste alors 51 h de marge. À 10 h entre essais, la marge tombe à 46 h.
 - **Si le renouvellement réussit à J+65**, un déploiement immédiat suffit-il ? Le certificat a expiré depuis 24 h. Pour conserver 48 h de marge, il faut avancer la mise en service de **72 h**, jusqu’à J+62. Réduire uniquement le délai de déploiement ne suffit donc pas.
 
-Avec `--plan --json`, l’objet `plan` fournit cinq valeurs.
+Avec `--plan --json`, l’objet `plan` fournit six valeurs.
 
 | Champ | Interprétation |
 | --- | --- |
@@ -36,6 +36,7 @@ Avec `--plan --json`, l’objet `plan` fournit cinq valeurs.
 | `max_interval_hours` | Intervalle maximal en heures entières entre deux tentatives |
 | `max_deployment_hours` | Durée totale maximale entre le succès et la mise en service |
 | `shortfall_hours` | Nombre d’heures à gagner pour réussir le contrôle, ou zéro si le scénario passe |
+| `min_validity_days` | Durée minimale de validité en jours entiers pour conserver la même règle de départ et respecter le seuil |
 
 Pour le départ, les échecs et le déploiement, `0` reste réalisable et `null` indique qu’aucune valeur du paramètre ne suffit. Si le seuil vaut zéro, le calcul réserve une heure pour que le déploiement précède l’échéance.
 

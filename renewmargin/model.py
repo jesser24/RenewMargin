@@ -65,6 +65,17 @@ class Plan:
     max_deployment_hours: int | None
     shortfall_hours: int
     max_interval_hours: int | None
+    min_validity_days: int
+
+
+def _min_validity_days(case: Scenario) -> int:
+    """Keep the start rule fixed, recalculating the day for relative starts."""
+    hours = case.failures * case.interval_hours + case.deployment_hours + case.required_hours
+    days_needed = (hours + 23) // 24
+    if isinstance(case.first_attempt, int):
+        return case.first_attempt + days_needed
+    # D - ceil(2D/3) = floor(D/3) whole days remain after the first attempt.
+    return 3 * days_needed
 
 
 def plan(case: Scenario) -> Plan:
@@ -86,6 +97,7 @@ def plan(case: Scenario) -> Plan:
         max_deployment_hours=deployment_budget if deployment_budget >= 0 else None,
         shortfall_hours=max(0, result.deployed_hour - latest_deployment),
         max_interval_hours=interval,
+        min_validity_days=_min_validity_days(case),
     )
 
 
