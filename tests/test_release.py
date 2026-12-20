@@ -223,3 +223,71 @@ class ReleaseTests(TestCase):
                 "ok": True, "tests": summary["tests"], "tests_by_module": summary["tests_by_module"],
                 "examples": 8, "comparisons": 16, "repeat_checks": 32,
             })
+
+
+class SuppliedArchiveTests(TestCase):
+    def setUp(self):
+        area = tempfile.TemporaryDirectory()
+        self.addCleanup(area.cleanup)
+        self.folder = Path(area.name)
+        self.candidate = self.folder / "copie à vérifier.pyz"
+        self.reference = self.folder / "reference.pyz"
+        self.reference.write_bytes(b"synthetic build")
+
+    def test_exact_copy_matches_without_modifying_input(self):
+        expected = self.reference.read_bytes()
+        self.candidate.write_bytes(expected)
+        gate.verify_archive(self.candidate, self.reference)
+        self.assertEqual(self.candidate.read_bytes(), expected)
+
+    def test_truncation_change_and_extra_data_are_rejected(self):
+        data = self.reference.read_bytes()
+        for content in (b"", data[:-1], data[:-1] + b"X", data + b"\0"):
+            self.candidate.write_bytes(content)
+            with self.subTest(content=content), self.assertRaisesRegex(gate.CheckError, "differs"):
+                gate.verify_archive(self.candidate, self.reference)
+            self.assertEqual(self.candidate.read_bytes(), content)
+
+    def test_missing_file_and_directory_cannot_match(self):
+        for candidate in (self.candidate, self.folder):
+            with self.subTest(path=candidate), self.assertRaisesRegex(gate.CheckError, "missing"):
+                gate.verify_archive(candidate, self.reference)
+
+    def test_unreadable_candidate_does_not_expose_os_message(self):
+        self.candidate.write_bytes(b"test")
+        with patch.object(Path, "is_file", side_effect=PermissionError("synthetic-private")), \
+                self.assertRaisesRegex(gate.CheckError, "Cannot read") as caught:
+            gate.verify_archive(self.candidate, self.reference)
+        self.assertNotIn("synthetic-private", str(caught.exception))
+
+    def test_archive_option_compares_with_the_build_under_test(self):
+        def examples(folder):
+            app = folder / gate.PORTABLE_PATH
+            app.parent.mkdir()
+            app.write_bytes(self.reference.read_bytes())
+            return 16, 32
+
+        for payload, expected in ((self.reference.read_bytes(), 0), (b"other", 1)):
+            self.candidate.write_bytes(payload)
+            with self.subTest(payload=payload), patch.object(
+                    gate, "run_tests", return_value={"example": 1}
+            ), patch.object(gate, "check_examples", side_effect=examples), \
+                    redirect_stdout(StringIO()) as log:
+                status = gate.main(["--verify-archive", str(self.candidate)])
+                self.assertEqual(status, expected)
+                response = json.loads(log.getvalue())
+                self.assertIs(response["ok"], expected == 0)
+                if expected == 0:
+                    self.assertIs(response["archive_matches"], True)
+                else:
+                    self.assertNotIn("archive_matches", response)
+                    self.assertIn("differs", response["error"])
+
+    def test_bad_arguments_cannot_silently_disable_comparison(self):
+        for args in (["--verify-archive"], ["--verify-archive", ""], ["--verify", "x"],
+                     ["--verify-archive", "--help"], ["--verify-archive", "a", "b"]):
+            with self.subTest(args=args), patch.object(gate, "run_tests") as suite, \
+                    redirect_stdout(StringIO()) as log:
+                self.assertEqual(gate.main(args), 1)
+                self.assertIs(json.loads(log.getvalue())["ok"], False)
+                suite.assert_not_called()

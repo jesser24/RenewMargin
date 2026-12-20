@@ -9,6 +9,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+PORTABLE_PATH = Path("dist/renewmargin.pyz")
 # Keep this independent of discovery so an incomplete archive cannot pass.
 REQUIRED_MODULES = frozenset({
     "test_attempts", "test_cli", "test_config", "test_diagnostics", "test_durations",
@@ -86,7 +87,7 @@ def check_examples(folder):
     build = execute([sys.executable, "-I", "-S", ROOT / "tools/build_zipapp.py"], folder)
     if build.returncode:
         raise CheckError("Could not build the portable CLI")
-    app = folder / "dist/renewmargin.pyz"
+    app = folder / PORTABLE_PATH
     comparisons = repeat_checks = 0
     for name in EXPECTED:
         for flags in ([], ["--json", "--compare", "--plan", "--attempts"]):
@@ -145,19 +146,46 @@ def run_tests():
     return modules
 
 
-def main():
+def verify_archive(candidate: Path, reference: Path) -> None:
+    """Compare the supplied file to the tested build without loading its code."""
+    expected = reference.read_bytes()
     try:
+        if not candidate.is_file():
+            raise CheckError("Portable archive missing or not a regular file")
+        with candidate.open("rb") as stream:
+            # One extra byte detects trailing data without reading an unbounded file.
+            if stream.read(len(expected) + 1) != expected:
+                raise CheckError("Portable archive differs from the tested build")
+    except OSError:
+        raise CheckError("Cannot read the supplied portable archive") from None
+
+
+def main(argv=()):
+    usage = "Usage: check_release.py [--verify-archive FILE]"
+    if len(argv) == 1 and argv[0] in ("-h", "--help"):
+        print(usage)
+        print("Run all checks and optionally compare FILE with the tested build.")
+        return 0
+    try:
+        if argv and (len(argv) != 2 or argv[0] != "--verify-archive"
+                     or not argv[1] or argv[1].startswith("-")):
+            raise CheckError(usage)
         modules = run_tests()
         with tempfile.TemporaryDirectory() as tmp:
-            comparisons, repeats = check_examples(Path(tmp))
+            folder = Path(tmp)
+            comparisons, repeats = check_examples(folder)
+            if argv:
+                verify_archive(Path(argv[1]), folder / PORTABLE_PATH)
     except (CheckError, OSError, subprocess.TimeoutExpired, ValueError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}))
         return 1
-    print(json.dumps({"ok": True, "tests": sum(modules.values()), "tests_by_module": modules,
-                      "examples": len(EXPECTED), "comparisons": comparisons,
-                      "repeat_checks": repeats}, sort_keys=True))
+    summary = {"ok": True, "tests": sum(modules.values()), "tests_by_module": modules,
+               "examples": len(EXPECTED), "comparisons": comparisons, "repeat_checks": repeats}
+    if argv:
+        summary["archive_matches"] = True
+    print(json.dumps(summary, sort_keys=True))
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
