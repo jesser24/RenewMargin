@@ -155,6 +155,34 @@ La simulation continue après l’échéance afin de quantifier le retard. Une m
 | `expiry.json` | Déploiement à l’échéance | 0 h | 1 |
 | `invalid.json` | Délai négatif | Sans objet | 2 |
 
+## Utiliser RenewMargin depuis un autre dossier
+
+Pour emporter l’outil dans un autre projet sans installer de paquet, construisez une archive Python à partir de la racine du dépôt. Python reste nécessaire sur la machine qui exécute le fichier.
+
+Sous Linux ou macOS, lancez ces deux commandes.
+
+```sh
+python3 tools/build_zipapp.py
+python3 dist/renewmargin.pyz examples/adjusted.json --plan
+```
+
+Sous Windows, utilisez PowerShell.
+
+```powershell
+py -3 tools/build_zipapp.py
+py -3 dist/renewmargin.pyz examples/adjusted.json --plan
+```
+
+L’exemple doit indiquer une marge de **+384 h** et un dernier départ possible à **J+57**. Le dossier `dist` est créé dans le répertoire courant. Une nouvelle construction réussie remplace la version précédente de `dist/renewmargin.pyz`.
+
+Copiez seulement `renewmargin.pyz` et le scénario JSON de votre choix dans un nouveau dossier. Si vous avez copié `adjusted.json`, ouvrez un terminal dans ce dossier et lancez la commande suivante.
+
+```sh
+python3 renewmargin.pyz adjusted.json --also-days 90,45 --json
+```
+
+Le résultat doit contenir trois marges de 384, 600 et 240 heures, dans cet ordre. Sous Windows, remplacez `python3` par `py -3`. Les chemins relatifs des scénarios partent du dossier courant. Le fichier portable contient uniquement le lanceur et les quatre modules Python de RenewMargin. Les données restent dans le fichier JSON séparé.
+
 ## Périmètre et code
 
 Le modèle évalue uniquement le calendrier déclaré. Il ignore les variations de durée et les changements d’horloge. Il ne consulte aucune autorité de certification, ne prédit aucune fenêtre ACME ARI et ne vérifie ni certificat réel ni rechargement du serveur. N’ajoutez aucun secret aux exemples.
