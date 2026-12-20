@@ -53,18 +53,30 @@ def check_response(name, run, as_json):
     body, other = (run.stderr, run.stdout) if status == 2 else (run.stdout, run.stderr)
     if not body or other:
         raise CheckError(f"{name}: empty response or unexpected output stream")
-    if as_json:
-        data = json.loads(body)
-        if not isinstance(data, dict):
-            raise CheckError(f"{name}: expected a JSON object")
+    if not as_json:
+        lines = body.decode("utf-8").splitlines()
         if status == 2:
-            error = data.get("error")
-            if not isinstance(error, str) or "deployment_hours" not in error:
-                raise CheckError(f"{name}: missing input error")
-        elif (type(data.get("margin_hours")) is not int
-              or data["margin_hours"] != margin
-              or data.get("passed") is not (status == 0)):
-            raise CheckError(f"{name}: incorrect margin or verdict")
+            if lines != ["Entrée invalide — deployment_hours exige un entier >= 0"]:
+                raise CheckError(f"{name}: incorrect input diagnostic")
+            return
+        verdict = "OK" if status == 0 else "ÉCHEC"
+        detail = {"late": " (retard de 24 h)", "below": " (sous le seuil)",
+                  "expiry": " (à l’échéance)"}.get(name, "")
+        expected = f"{verdict} | Marge {margin:+d} h{detail} | Seuil 48 h"
+        if lines[-1] != expected:
+            raise CheckError(f"{name}: incorrect text margin or verdict")
+        return
+    data = json.loads(body)
+    if not isinstance(data, dict):
+        raise CheckError(f"{name}: expected a JSON object")
+    if status == 2:
+        error = data.get("error")
+        if not isinstance(error, str) or "deployment_hours" not in error:
+            raise CheckError(f"{name}: missing input error")
+    elif (type(data.get("margin_hours")) is not int
+          or data["margin_hours"] != margin
+          or data.get("passed") is not (status == 0)):
+        raise CheckError(f"{name}: incorrect margin or verdict")
 
 
 def check_examples(folder):

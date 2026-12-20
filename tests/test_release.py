@@ -57,6 +57,19 @@ class ReleaseTests(TestCase):
     def test_accepts_expected_negative_scenario(self):
         gate.check_response("late", result(1, b'{"passed":false,"margin_hours":-24}'), True)
 
+    def test_text_must_give_correct_signed_margin_and_verdict(self):
+        line = "ÉCHEC | Marge -24 h (retard de 24 h) | Seuil 48 h"
+        gate.check_response("late", result(1, (line + "\r\n").encode()), False)
+        for wrong in (line.replace("ÉCHEC", "OK"), line.replace("-24", "+24"),
+                      line.replace("24 h)", "1 h)"), line + "\nOK", "unrelated"):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(gate.CheckError, "text"):
+                gate.check_response("late", result(1, wrong.encode()), False)
+
+    def test_text_input_error_identifies_negative_deployment(self):
+        for message in (b"file missing", b"deployment_hours"):
+            with self.subTest(message=message), self.assertRaisesRegex(gate.CheckError, "diagnostic"):
+                gate.check_response("invalid", result(2, err=message), False)
+
     def test_rejects_bad_verdict_margin_and_stream(self):
         for run in (result(0, b"{}"), result(1, b'{"passed":true,"margin_hours":-24}'),
                     result(1, b'{"passed":false,"margin_hours":24}'),
@@ -83,8 +96,9 @@ class ReleaseTests(TestCase):
                 self.assertTrue((gate.ROOT / "examples" / f"{name}.json").is_file())
 
     def test_different_portable_output_stops_release(self):
+        verdict = b"OK | Marge +600 h | Seuil 48 h\n"
         with patch.object(gate, "execute", side_effect=[
-            result(0), result(0, b"correct"), result(0, b"different")
+            result(0), result(0, verdict), result(0, b"extra\n" + verdict)
         ]), self.assertRaisesRegex(gate.CheckError, "differs"):
             gate.check_examples(gate.ROOT)
 
