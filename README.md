@@ -122,6 +122,8 @@ Utilisez un objet JSON UTF-8 de 64 Kio au maximum. Les nombres doivent être des
 
 Lancez `python3 -m renewmargin mon-scenario.json --plan`. Avec les valeurs ci-dessus, le dernier départ possible est **J+57**. Avancez `first_attempt` à 57 et relancez la commande. Vous obtenez exactement **+48 h** et le code **0**.
 
+Si la première tentative doit rester à J+60, repartez du fichier initial. Le plan indique un intervalle maximal de **9 h** entre les essais. Avec `interval_hours` à 9, la même commande renvoie **0** avec **+51 h** de marge. Passez à 10 pour voir la marge tomber à **+46 h** et le code passer à **1**. Le [guide des calendriers](docs/calendriers.md) détaille les calculs.
+
 ## Interpréter le calcul
 
 L’émission à J+0 sert d’origine UTC. Chaque jour représente 24 heures. Les tentatives sont espacées régulièrement et le premier succès suit le dernier échec d’un intervalle complet. Avec zéro échec, la première tentative réussit.

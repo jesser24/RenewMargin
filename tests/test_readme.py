@@ -49,14 +49,17 @@ class ReadmeTests(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn(run.stdout.splitlines()[-1], README)
 
-    def test_walkthrough_reaches_the_threshold_by_changing_only_first_day(self):
-        case = json.loads((ROOT / "examples/late.json").read_bytes())
+    def test_walkthrough_changes_one_parameter_at_a_time(self):
+        baseline = json.loads((ROOT / "examples/late.json").read_bytes())
         self.assertIn("python3 -m renewmargin mon-scenario.json --plan", README)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "mon-scenario.json"
-            for day, status, margin in ((60, 1, -24), (57, 0, 48)):
-                with self.subTest(day=day):
-                    case["first_attempt"] = day
+            for change, status, margin in (
+                ({}, 1, -24), ({"first_attempt": 57}, 0, 48),
+                ({"interval_hours": 9}, 0, 51), ({"interval_hours": 10}, 1, 46),
+            ):
+                with self.subTest(change=change):
+                    case = baseline | change
                     path.write_text(json.dumps(case), encoding="utf-8")
                     run = subprocess.run(
                         [sys.executable, "-S", "-m", "renewmargin", path, "--plan"],
@@ -64,8 +67,11 @@ class ReadmeTests(unittest.TestCase):
                     )
                     self.assertEqual(run.returncode, status, run.stderr)
                     self.assertIn(f"Marge {margin:+d} h", run.stdout)
-                    self.assertIn("Dernier départ possible pour le nombre d’échecs prévu — J+57",
-                                  run.stdout)
+                    if "interval_hours" not in change:
+                        self.assertIn("Dernier départ possible pour le nombre d’échecs prévu — J+57",
+                                      run.stdout)
+                    if "first_attempt" not in change:
+                        self.assertIn("Intervalle maximal entre tentatives — 9 h", run.stdout)
                     self.assertIn(f"{margin:+d} h", README)
 
     def test_json_guide_matches_each_documented_field(self):
