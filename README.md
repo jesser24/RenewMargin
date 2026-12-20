@@ -69,6 +69,14 @@ OK | Marge +384 h | Seuil 48 h
 Variation de marge +408 h
 ```
 
+Pour repérer la dernière tentative qui aurait laissé 48 h de marge, affichez le détail des deux calendriers.
+
+```sh
+python3 -m renewmargin examples/late.json --attempts --compare
+```
+
+Dans le premier tableau, l’essai 3 à J+62 échoue. S’il avait réussi, il serait resté exactement **48 h**. Dès l’essai 4, même un succès aurait laissé seulement **24 h**. Dans le second tableau, le sixième essai réussit à J+48 avec **384 h** de marge. Le gain de **408 h** correspond à **17 jours**. Le code de sortie reste **1**.
+
 Pour tester le calendrier corrigé dans une étape CI, exécutez directement la commande suivante et conservez son code de sortie.
 
 ```sh

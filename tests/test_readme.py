@@ -115,6 +115,19 @@ class ReadmeTests(unittest.TestCase):
                 self.assertEqual(run.stdout, output)
                 self.assertEqual(run.stderr, "")
 
+        args = ["examples/late.json", "--attempts", "--compare"]
+        self.assertIn("python3 -m renewmargin " + " ".join(args), README)
+        run = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args],
+                             cwd=ROOT, capture_output=True, encoding="utf-8", timeout=10)
+        self.assertEqual(run.returncode, 1, run.stderr)
+        self.assertFalse(run.stderr)
+        fixed, relative = run.stdout.split("Comparaison aux deux tiers")
+        self.assertEqual(fixed.rstrip(), expected[2].rstrip())
+        self.assertIn("3 | J+62 00 h | échec | +48 h | accepté", fixed)
+        self.assertIn("4 | J+63 00 h | échec | +24 h | refusé", fixed)
+        self.assertIn("6 | J+48 00 h | succès | +384 h | accepté", relative)
+        self.assertEqual(relative.splitlines()[-1], "Variation de marge +408 h")
+
     def test_duration_table_and_exit_codes(self):
         for name, days, flag, code in (("control", "64,45", "--compare", 1),
                                        ("adjusted", "90,45", "--json", 0)):
