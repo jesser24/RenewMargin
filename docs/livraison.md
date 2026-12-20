@@ -14,6 +14,8 @@ Sous PowerShell, utilisez `py -3 -I -S tools/check_release.py`. Le script exécu
 
 Pour chacun des huit exemples du README, le script vérifie la sortie texte par défaut puis le rapport détaillé obtenu avec `--json --compare --plan --attempts`. Il vérifie la marge signée, le verdict et le code de retour attendus ou, pour une entrée invalide, le diagnostic. Il exécute chaque commande deux fois avec le module et deux fois avec l’archive. Les deux flux doivent être identiques à l’octet près et le code de retour doit rester le même. Les fichiers JSON supplémentaires dans `examples/` restent en dehors de ce contrôle.
 
+Pour les sept entrées valides, le contrôle compare aussi le JSON à des valeurs de référence indépendantes du simulateur. Par exemple, `late.json` doit donner une marge de +384 h aux deux tiers, un gain de 408 h et un intervalle maximal de 9 h dans le calendrier initial. Quand la première tentative réussit, le champ `max_interval_hours` doit être présent et valoir `null`.
+
 Le contrôle limite les imports des sous-processus de simulation au projet et à la bibliothèque standard. Il garde le mode de recherche sécurisé de Python actif et ignore les chemins de modules externes. Le chemin du dépôt doit pouvoir tenir dans une seule entrée de `PYTHONPATH`. Évitez les deux-points dans les noms de dossiers sous Linux et macOS et les points-virgules sous Windows.
 
 Les tests rejouent aussi les huit exemples avec le module et l’archive sous surveillance des événements Python `socket.*`. Une tentative détectée fait échouer le test, même si le programme intercepte l’erreur. Cette vérification couvre les appels signalés par Python. Le système d’exploitation peut appliquer des restrictions réseau supplémentaires.

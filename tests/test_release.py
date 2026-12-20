@@ -18,6 +18,14 @@ def result(code, out=b"", err=b""):
     return CompletedProcess([], code, stdout=out, stderr=err)
 
 
+def detailed_result(code, margin, other, interval, **changes):
+    fields = dict(passed=code == 0, margin_hours=margin, gain_hours=other - margin,
+                  two_thirds=dict(passed=True, margin_hours=other),
+                  plan=dict(max_interval_hours=interval))
+    fields.update(changes)
+    return result(code, json.dumps(fields).encode())
+
+
 def suite_counts(**changes):
     modules = dict.fromkeys(gate.REQUIRED_MODULES, 1)
     modules.update(changes)
@@ -55,7 +63,15 @@ class ReleaseTests(TestCase):
         self.assertNotIn("PYTHONVERBOSE", env)
 
     def test_accepts_expected_negative_scenario(self):
-        gate.check_response("late", result(1, b'{"passed":false,"margin_hours":-24}'), True)
+        gate.check_response("late", detailed_result(1, -24, 384, 9), True)
+        for change in ({"gain_hours": 407}, {"gain_hours": 408.0}, {"two_thirds": None},
+                       {"two_thirds": {"passed": False, "margin_hours": 384}},
+                       {"two_thirds": {"passed": True, "margin_hours": 385}}):
+            with self.subTest(change=change), self.assertRaisesRegex(gate.CheckError, "comparison"):
+                gate.check_response("late", detailed_result(1, -24, 384, 9, **change), True)
+        for interval in (None, 0, 9.0, 10):
+            with self.subTest(interval=interval), self.assertRaisesRegex(gate.CheckError, "interval"):
+                gate.check_response("late", detailed_result(1, -24, 384, interval), True)
 
     def test_text_must_give_correct_signed_margin_and_verdict(self):
         line = "ÉCHEC | Marge -24 h (retard de 24 h) | Seuil 48 h"
@@ -87,9 +103,13 @@ class ReleaseTests(TestCase):
             output = json.dumps({"passed": False, "margin_hours": value})
             with self.subTest(value=value), self.assertRaises(gate.CheckError):
                 gate.check_response("expiry", result(1, output), True)
-        gate.check_response("expiry", result(1, b'{"passed":false,"margin_hours":0}'), True)
+        gate.check_response("expiry", detailed_result(1, 0, 408, None), True)
+        for plan in (None, {}, {"max_interval_hours": 0}):
+            with self.subTest(plan=plan), self.assertRaisesRegex(gate.CheckError, "interval"):
+                gate.check_response("expiry", detailed_result(1, 0, 408, None, plan=plan), True)
 
     def test_acceptance_files_are_present(self):
+        self.assertEqual(set(gate.EXPECTED_DETAILS), set(gate.EXPECTED) - {"invalid"})
         # Local copies alongside these fixtures must not affect the suite.
         for name in gate.EXPECTED:
             with self.subTest(name=name):
@@ -125,7 +145,7 @@ class ReleaseTests(TestCase):
 
     def test_replays_same_commands_from_same_directories(self):
         text = result(0, b"OK | Marge +600 h | Seuil 48 h\n")
-        data = result(0, b'{"passed":true,"margin_hours":600}')
+        data = detailed_result(0, 600, 600, 134)
         with tempfile.TemporaryDirectory() as temp, patch.object(
                 gate, "EXPECTED", {"control": (0, 600)}
         ), patch.object(gate, "execute", side_effect=[result(0)] + [text] * 4 + [data] * 4) as run:

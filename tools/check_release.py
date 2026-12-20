@@ -26,6 +26,18 @@ EXPECTED = {
     "expiry": (1, 0),
     "invalid": (2, None),
 }
+# Reference values independent of the simulator. The second calendar changes
+# only the first day. With immediate success, there is no retry interval.
+# name -> (margin at two thirds, maximum interval in the original plan)
+EXPECTED_DETAILS = {
+    "control": (600, 134),
+    "late": (384, 9),
+    "adjusted": (384, 91),
+    "short": (240, 62),
+    "boundary": (456, None),
+    "below": (455, None),
+    "expiry": (408, None),
+}
 
 
 class CheckError(Exception):
@@ -78,6 +90,21 @@ def check_response(name, run, as_json):
           or data["margin_hours"] != margin
           or data.get("passed") is not (status == 0)):
         raise CheckError(f"{name}: incorrect margin or verdict")
+    else:
+        other_margin, interval = EXPECTED_DETAILS[name]
+        other = data.get("two_thirds")
+        if (not isinstance(other, dict)
+                or type(other.get("margin_hours")) is not int
+                or other["margin_hours"] != other_margin
+                or other.get("passed") is not True
+                or type(data.get("gain_hours")) is not int
+                or data["gain_hours"] != other_margin - margin):
+            raise CheckError(f"{name}: incorrect two-thirds comparison")
+        limits = data.get("plan")
+        if (not isinstance(limits, dict) or "max_interval_hours" not in limits
+                or type(limits["max_interval_hours"]) is not type(interval)
+                or limits["max_interval_hours"] != interval):
+            raise CheckError(f"{name}: incorrect retry interval")
 
 
 def check_examples(folder):
