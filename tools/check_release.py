@@ -29,15 +29,15 @@ EXPECTED = {
 }
 # Reference values independent of the simulator. The second calendar changes
 # only the first day. With immediate success, there is no retry interval.
-# name -> (margin at two thirds, maximum interval in the original plan)
+# name -> (margin at two thirds, original interval limit, two-thirds interval limit)
 EXPECTED_DETAILS = {
-    "control": (600, 134),
-    "late": (384, 9),
-    "adjusted": (384, 91),
-    "short": (240, 62),
-    "boundary": (456, None),
-    "below": (455, None),
-    "expiry": (408, None),
+    "control": (600, 134, 134),
+    "late": (384, 9, 91),
+    "adjusted": (384, 91, 91),
+    "short": (240, 62, 62),
+    "boundary": (456, None, None),
+    "below": (455, None, None),
+    "expiry": (408, None, None),
 }
 
 
@@ -58,6 +58,18 @@ def child_environment():
 def execute(command, cwd):
     return subprocess.run(command, cwd=cwd, timeout=30, capture_output=True,
                           env=child_environment())
+
+
+def check_plan(label, report, interval, margin):
+    limits = report.get("plan")
+    if (not isinstance(limits, dict) or "max_interval_hours" not in limits
+            or type(limits["max_interval_hours"]) is not type(interval)
+            or limits["max_interval_hours"] != interval):
+        raise CheckError(f"{label}: incorrect retry interval")
+    # All seven valid examples use a 48-hour threshold.
+    if (type(limits.get("shortfall_hours")) is not int
+            or limits["shortfall_hours"] != max(0, 48 - margin)):
+        raise CheckError(f"{label}: incorrect shortfall")
 
 
 def check_response(name, run, as_json):
@@ -91,7 +103,7 @@ def check_response(name, run, as_json):
           or data.get("passed") is not (status == 0)):
         raise CheckError(f"{name}: incorrect margin or verdict")
     else:
-        other_margin, interval = EXPECTED_DETAILS[name]
+        other_margin, interval, other_interval = EXPECTED_DETAILS[name]
         other = data.get("two_thirds")
         if (not isinstance(other, dict)
                 or type(other.get("margin_hours")) is not int
@@ -100,11 +112,8 @@ def check_response(name, run, as_json):
                 or type(data.get("gain_hours")) is not int
                 or data["gain_hours"] != other_margin - margin):
             raise CheckError(f"{name}: incorrect two-thirds comparison")
-        limits = data.get("plan")
-        if (not isinstance(limits, dict) or "max_interval_hours" not in limits
-                or type(limits["max_interval_hours"]) is not type(interval)
-                or limits["max_interval_hours"] != interval):
-            raise CheckError(f"{name}: incorrect retry interval")
+        check_plan(name, data, interval, margin)
+        check_plan(f"{name} two-thirds", other, other_interval, other_margin)
 
 
 def check_examples(folder):
