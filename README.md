@@ -1,0 +1,114 @@
+# RenewMargin
+
+Combien de temps reste-t-il pour déployer un certificat TLS si cinq tentatives de renouvellement échouent ? RenewMargin simule un calendrier à partir d’un fichier JSON local. Le code de sortie permet de refuser un calendrier trop serré en intégration continue.
+
+**Exemple** — Pour une validité de 64 jours et une tentative quotidienne dès J+60, cinq échecs repoussent le déploiement à J+65. En avançant la première tentative à J+43, le même incident laisse 16 jours de marge.
+
+## Démarrage en deux minutes
+
+Utilisez Python 3.12 ou 3.13 et la bibliothèque standard. Décompressez l’archive et ouvrez un terminal dans le dossier `RenewMargin` qui contient ce README. Aucune installation de paquet ni connexion réseau n’est nécessaire. Depuis un clone Git, placez-vous également à la racine du dépôt.
+
+Sous Linux ou macOS, lancez le test complet puis un exemple qui doit réussir.
+
+```sh
+python3 --version
+python3 -m unittest discover -s tests -v
+python3 -m renewmargin examples/adjusted.json
+```
+
+Sous Windows, utilisez PowerShell avec le lanceur Python.
+
+```powershell
+py -3 --version
+py -3 -m unittest discover -s tests -v
+py -3 -m renewmargin examples/adjusted.json
+```
+
+La suite doit afficher `OK`. La dernière ligne de l’exemple doit indiquer `OK | Marge +384 h | Seuil 48 h`. Une erreur `No module named renewmargin` indique généralement que le terminal se trouve hors de la racine du projet.
+
+## Reproduire le retard puis comparer les calendriers
+
+```sh
+python3 -m renewmargin examples/late.json --compare
+```
+
+Cette commande renvoie volontairement **1**. Le calendrier du fichier reste celui que le contrôle évalue. L’alternative affichée par `--compare` change uniquement la date de départ.
+
+```text
+Émission J+0 | Échéance J+64 00 h
+Première tentative J+60 00 h | Échecs 5 | Intervalle 24 h
+Succès J+65 00 h | Déploiement J+65 00 h
+ÉCHEC | Marge -24 h (retard de 24 h) | Seuil 48 h
+
+Comparaison aux deux tiers
+Émission J+0 | Échéance J+64 00 h
+Première tentative J+43 00 h | Échecs 5 | Intervalle 24 h
+Succès J+48 00 h | Déploiement J+48 00 h
+OK | Marge +384 h | Seuil 48 h
+Variation de marge +408 h
+```
+
+Pour tester le calendrier corrigé dans une étape CI, exécutez directement la commande suivante et conservez son code de sortie.
+
+```sh
+python3 -m renewmargin examples/adjusted.json --json
+```
+
+| Code | Signification | Décision possible |
+| --- | --- | --- |
+| 0 | Marge strictement positive et au moins égale au seuil | Accepter le calendrier |
+| 1 | Marge insuffisante, nulle ou négative | Avancer le départ ou réduire les délais |
+| 2 | Erreur de paramètres, de lecture ou de format | Corriger l’entrée avant de relancer |
+
+Avec `--json`, une simulation écrit sur la sortie standard le scénario, les heures depuis l’émission (`first_hour`, `success_hour`, `deployed_hour`, `expiry_hour`), la marge signée `margin_hours`, le retard `late_hours` et le verdict booléen `passed`. La comparaison ajoute `two_thirds` et `gain_hours`. Une erreur de fichier produit un objet `error` sur la sortie d’erreur. Une erreur de syntaxe de la commande affiche l’aide d’utilisation.
+
+## Décrire un scénario
+
+Copiez [examples/late.json](examples/late.json) puis modifiez les six champs obligatoires.
+
+```json
+{
+  "validity_days": 64,
+  "first_attempt": 60,
+  "failures": 5,
+  "interval_hours": 24,
+  "deployment_hours": 0,
+  "minimum_hours": 48
+}
+```
+
+| Champ | Unité et règle |
+| --- | --- |
+| `validity_days` | Durée de validité en jours, au moins 1 |
+| `first_attempt` | Jour à partir de J+0 ou chaîne `"two_thirds"` pour arrondir les deux tiers au jour supérieur |
+| `failures` | Nombre d’échecs avant le premier succès, au moins 0 |
+| `interval_hours` | Délai fixe entre tentatives en heures, au moins 1 |
+| `deployment_hours` | Heures entre succès et mise en service, au moins 0 |
+| `minimum_hours` | Marge exigée en heures, au moins 0. Le seuil de 48 h est un choix de démonstration. |
+
+Utilisez un objet JSON UTF-8 de 64 Kio au maximum. Les nombres doivent être des entiers de 18 chiffres au plus. Les clés inconnues ou répétées, les booléens et les valeurs négatives sont refusés.
+
+## Interpréter le calcul
+
+L’émission à J+0 sert d’origine UTC. Chaque jour représente 24 heures. Les tentatives sont espacées régulièrement et le premier succès suit le dernier échec d’un intervalle complet. Avec zéro échec, la première tentative réussit.
+
+**Marge en heures** = 24 × (validité en jours − jour de départ) − échecs × intervalle en heures − durée du déploiement en heures.
+
+La simulation continue après l’échéance afin de quantifier le retard. Une marge de 47 h manque le seuil de 48 h alors que le certificat est encore valide. Une marge de zéro échoue même si le seuil vaut zéro.
+
+| Fichier dans `examples/` | Cas synthétique | Marge | Code |
+| --- | --- | ---: | ---: |
+| `control.json` | 90 jours, départ J+60 | +600 h | 0 |
+| `late.json` | 64 jours, départ J+60 | −24 h | 1 |
+| `adjusted.json` | 64 jours, départ J+43 | +384 h | 0 |
+| `short.json` | 45 jours, départ J+30 | +240 h | 0 |
+| `boundary.json` | Succès à J+60, déploiement de 48 h | +48 h | 0 |
+| `below.json` | Succès à J+60, déploiement de 49 h | +47 h | 1 |
+| `expiry.json` | Déploiement à l’échéance | 0 h | 1 |
+| `invalid.json` | Délai négatif | Sans objet | 2 |
+
+## Périmètre et code
+
+Le modèle évalue uniquement le calendrier déclaré. Il ignore les variations de durée et les changements d’horloge. Il ne consulte aucune autorité de certification, ne prédit aucune fenêtre ACME ARI et ne vérifie ni certificat réel ni rechargement du serveur. N’ajoutez aucun secret aux exemples.
+
+Le [modèle](renewmargin/model.py) calcule la chronologie sans entrée-sortie. Le [lecteur](renewmargin/config.py) valide les fichiers. La [commande](renewmargin/__main__.py) présente les résultats et choisit le code de sortie. Les [tests](tests/) couvrent le calcul, les entrées invalides et la répétabilité de la commande.
