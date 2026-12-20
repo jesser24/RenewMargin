@@ -49,7 +49,18 @@ def main(argv):
     if argv:
         print(usage, file=sys.stderr)
         return 2
-    print(build())
+    try:
+        destination = build()
+    except (SyntaxError, UnicodeError):
+        print("Build failed: check Python syntax and UTF-8 encoding in renewmargin/.", file=sys.stderr)
+        return 1
+    except FileNotFoundError:
+        print("Build failed: check source files and the output directory.", file=sys.stderr)
+        return 1
+    except OSError as exc:
+        print(f"Build failed ({type(exc).__name__}): check source access and dist/.", file=sys.stderr)
+        return 1
+    print(destination)
     return 0
 
 

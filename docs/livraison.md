@@ -58,6 +58,8 @@ L’exemple doit indiquer une marge de **+384 h** et un dernier départ possible
 
 Pour consulter l’aide sans créer ni remplacer l’archive, lancez `python3 tools/build_zipapp.py --help`. Le script construit l’archive uniquement sans argument. Une option inconnue ou un nom de destination produit le code **2** et laisse les fichiers intacts.
 
+Si la construction renvoie **1**, vérifiez la présence des modules dans `renewmargin/`, leur encodage UTF-8, leur syntaxe Python et les droits d’écriture dans `dist/`. Une erreur de lecture ou de compilation laisse la version précédente en place. Attendez une construction réussie avant de distribuer le fichier.
+
 Copiez seulement `renewmargin.pyz` et le scénario JSON de votre choix dans un nouveau dossier. Si vous avez copié `adjusted.json`, ouvrez un terminal dans ce dossier et lancez la commande suivante.
 
 ```sh

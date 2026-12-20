@@ -170,7 +170,7 @@ class PortableTests(unittest.TestCase):
                         self.assertEqual(len(rows), 3)
                         self.assertEqual(rows[0]["margin_hours"], margin)
 
-    def test_incomplete_sources_preserve_previous_build(self):
+    def test_invalid_sources_preserve_previous_build_and_hide_source_text(self):
         partial = self.work / "partial"
         tools = partial / "tools"
         tools.mkdir(parents=True)
@@ -179,13 +179,25 @@ class PortableTests(unittest.TestCase):
         dist.mkdir()
         old = dist / "renewmargin.pyz"
         old.write_bytes(self.archive.read_bytes())
-        run = subprocess.run(
-            [sys.executable, "-I", "-S", tools / BUILDER.name],
-            cwd=partial, capture_output=True, timeout=10,
-        )
-        self.assertNotEqual(run.returncode, 0)
-        self.assertEqual(old.read_bytes(), self.archive.read_bytes())
-        self.assertEqual(list(dist.iterdir()), [old])
+        sources = partial / "renewmargin"
+        sources.mkdir()
+        for content, hint in ((None, b"source files"), (b"synthetic_private =", b"syntax"),
+                              (b"synthetic_private\xff", b"UTF-8")):
+            with self.subTest(content=content):
+                if content is not None:
+                    (sources / "__init__.py").write_bytes(content)
+                run = subprocess.run(
+                    [sys.executable, "-I", "-S", tools / BUILDER.name],
+                    cwd=partial, capture_output=True, timeout=10,
+                )
+                self.assertEqual(run.returncode, 1)
+                self.assertFalse(run.stdout)
+                self.assertEqual(len(run.stderr.splitlines()), 1)
+                self.assertIn(hint, run.stderr)
+                self.assertNotIn(b"synthetic_private", run.stderr)
+                self.assertNotIn(b"partial", run.stderr)
+                self.assertEqual(old.read_bytes(), self.archive.read_bytes())
+                self.assertEqual(list(dist.iterdir()), [old])
 
     def test_source_and_archive_report_the_same_output_failure(self):
         import os
