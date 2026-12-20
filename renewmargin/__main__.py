@@ -44,6 +44,41 @@ def _describe_plan(case: Scenario, limits: Plan) -> str:
             f"Échecs tolérés à J+{case.first_day} — {failures}")
 
 
+def _evaluate(case: Scenario, include_plan: bool, compare: bool) -> tuple[dict, str]:
+    result = simulate(case)
+    report = {"scenario": asdict(case), **asdict(result)}
+    lines = [_describe(case, result)]
+    if include_plan:
+        limits = plan(case)
+        report["plan"] = asdict(limits)
+        lines.append(_describe_plan(case, limits))
+    if compare:
+        alternative = replace(case, first_attempt="two_thirds")
+        other = simulate(alternative)
+        gain = other.margin_hours - result.margin_hours
+        report.update(two_thirds=asdict(other), gain_hours=gain)
+        lines.extend(["", "Comparaison aux deux tiers", _describe(alternative, other),
+                      f"Variation de marge {gain:+d} h"])
+    return report, "\n".join(lines)
+
+
+def _scenarios(base: Scenario, extra: str | None) -> list[Scenario]:
+    """Always include the declared validity, even if it fails the check."""
+    cases = [base]
+    if extra is None:
+        return cases
+    seen = {base.validity_days}
+    for token in extra.split(","):
+        if not (token.isascii() and token.isdecimal() and len(token) <= 18):
+            raise ValueError("--also-days exige des entiers positifs séparés par des virgules")
+        days = int(token)
+        if days in seen:
+            raise ValueError(f"durée répétée de {days} jours")
+        cases.append(replace(base, validity_days=days))
+        seen.add(days)
+    return cases
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="Simuler un calendrier de renouvellement TLS hors ligne.",
@@ -55,31 +90,32 @@ def main(argv=None) -> int:
                         help="comparer aux deux tiers sans changer le verdict principal")
     parser.add_argument("--plan", action="store_true",
                         help="calculer le dernier départ et le nombre maximal d’échecs")
+    parser.add_argument("--also-days", metavar="JOURS",
+                        help="tester aussi d’autres durées en jours, par exemple 64,45")
     args = parser.parse_args(argv)
     try:
-        case = load_scenario(args.scenario)
+        cases = _scenarios(load_scenario(args.scenario), args.also_days)
     except (ValueError, OSError) as exc:
         error = str(exc)
         print(json.dumps({"error": error}) if args.json else f"Entrée invalide — {error}",
               file=sys.stderr)
         return 2
 
-    result = simulate(case)
-    report = {"scenario": asdict(case), **asdict(result)}
-    lines = [_describe(case, result)]
-    if args.plan:
-        limits = plan(case)
-        report["plan"] = asdict(limits)
-        lines.append(_describe_plan(case, limits))
-    if args.compare:
-        alternative = replace(case, first_attempt="two_thirds")
-        other = simulate(alternative)
-        gain = other.margin_hours - result.margin_hours
-        report.update(two_thirds=asdict(other), gain_hours=gain)
-        lines.extend(["", "Comparaison aux deux tiers", _describe(alternative, other),
-                      f"Variation de marge {gain:+d} h"])
-    print(json.dumps(report, sort_keys=True) if args.json else "\n".join(lines))
-    return 0 if result.passed else 1
+    reports = [_evaluate(item, args.plan, args.compare) for item in cases]
+    passed = all(row["passed"] for row, _ in reports)
+    if args.also_days is None:
+        report, output = reports[0]
+    else:
+        report = {"passed": passed, "results": [row for row, _ in reports]}
+        blocks = [
+            f"Validité de {case.validity_days} jours\n{description}"
+            for case, (_, description) in zip(cases, reports, strict=True)
+        ]
+        accepted = sum(row["passed"] for row, _ in reports)
+        blocks.append(f"Bilan — {accepted}/{len(cases)} calendriers acceptés")
+        output = "\n\n".join(blocks)
+    print(json.dumps(report, sort_keys=True) if args.json else output)
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":
