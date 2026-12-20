@@ -62,13 +62,13 @@ def _evaluate(case: Scenario, include_plan: bool, compare: bool) -> tuple[dict, 
     return report, "\n".join(lines)
 
 
-def _scenarios(base: Scenario, extra: str | None) -> list[Scenario]:
+def _scenarios(base: Scenario, extra: list[str] | None) -> list[Scenario]:
     """Always include the declared validity, even if it fails the check."""
     cases = [base]
     if extra is None:
         return cases
     seen = {base.validity_days}
-    for token in extra.split(","):
+    for token in ",".join(extra).split(","):
         if not (token.isascii() and token.isdecimal() and len(token) <= 18):
             raise ValueError("--also-days exige des entiers positifs séparés par des virgules")
         days = int(token)
@@ -90,7 +90,7 @@ def main(argv=None) -> int:
                         help="comparer aux deux tiers sans changer le verdict principal")
     parser.add_argument("--plan", action="store_true",
                         help="calculer le dernier départ et le nombre maximal d’échecs")
-    parser.add_argument("--also-days", metavar="JOURS",
+    parser.add_argument("--also-days", metavar="JOURS", action="append",
                         help="tester aussi d’autres durées en jours, par exemple 64,45")
     args = parser.parse_args(argv)
     try:

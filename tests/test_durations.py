@@ -67,3 +67,17 @@ class DurationTests(unittest.TestCase):
             if "--json" not in options:
                 self.assertIn("Bilan — 1/3 calendriers acceptés", first.stdout)
                 self.assertIn("Validité de 45 jours", first.stdout)
+
+    def test_repeated_options_accumulate_in_order(self):
+        run = run_case("control", "64", "--also-days", "95,96", "--json")
+        self.assertEqual(run.returncode, 1)
+        result = json.loads(run.stdout)
+        self.assertFalse(result["passed"])
+        self.assertEqual([row["scenario"]["validity_days"] for row in result["results"]],
+                         [90, 64, 95, 96])
+
+    def test_duplicate_across_options_rejected(self):
+        run = run_case("control", "64", "--also-days", "45,064", "--json")
+        self.assertEqual(run.returncode, 2)
+        self.assertEqual(run.stdout, "")
+        self.assertIn("error", json.loads(run.stderr))
