@@ -62,6 +62,30 @@ python3 -m renewmargin examples/adjusted.json --json
 
 Avec `--json`, une simulation écrit sur la sortie standard le scénario, les heures depuis l’émission (`first_hour`, `success_hour`, `deployed_hour`, `expiry_hour`), la marge signée `margin_hours`, le retard `late_hours` et le verdict booléen `passed`. La comparaison ajoute `two_thirds` et `gain_hours`. Une erreur de fichier produit un objet `error` sur la sortie d’erreur. Une erreur de syntaxe de la commande affiche l’aide d’utilisation.
 
+## Déterminer le dernier jour possible
+
+```sh
+python3 -m renewmargin examples/late.json --plan
+```
+
+```text
+Émission J+0 | Échéance J+64 00 h
+Première tentative J+60 00 h | Échecs 5 | Intervalle 24 h
+Succès J+65 00 h | Déploiement J+65 00 h
+ÉCHEC | Marge -24 h (retard de 24 h) | Seuil 48 h
+Dernier départ possible pour le nombre d’échecs prévu — J+57
+Échecs tolérés à J+60 — 2
+```
+
+Les deux limites répondent à deux questions indépendantes.
+
+- **Si cinq tentatives échouent**, quand faut-il commencer au plus tard ? Sur 64 jours, réservez 2 jours pour le seuil et 5 jours pour les nouvelles tentatives. Il reste 57 jours avant le premier essai. À J+57, le sixième essai réussit à J+62.
+- **Si le premier essai reste à J+60**, combien de tentatives peuvent échouer ? Après déduction du seuil, il reste 48 heures pour les nouvelles tentatives. Deux échecs quotidiens sont donc acceptables. Le troisième ferait tomber la marge à 24 heures.
+
+Avec `--plan --json`, consultez `plan.latest_start_day` et `plan.max_failures`. La valeur `0` indique une limite réalisable, par exemple un succès impératif au premier essai. La valeur `null` signifie qu’aucune valeur admissible du paramètre ne suffit. Si la marge requise vaut zéro, le calcul réserve quand même une heure pour que le déploiement précède l’échéance.
+
+L’option `--plan` ne change ni le fichier ni le code de sortie. Avec `--compare`, le plan porte uniquement sur le scénario d’origine.
+
 ## Décrire un scénario
 
 Copiez [examples/late.json](examples/late.json) puis modifiez les six champs obligatoires.
