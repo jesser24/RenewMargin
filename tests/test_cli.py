@@ -90,3 +90,32 @@ runpy.run_module("renewmargin", run_name="__main__")
                              capture_output=True, timeout=10)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(json.loads(run.stdout)["gain_hours"], 0)
+
+    def test_planning_limits_are_opt_in(self):
+        normal = invoke("late", "--json")
+        self.assertNotIn("plan", json.loads(normal.stdout))
+        run = invoke("late", "--plan", "--compare", "--json")
+        self.assertEqual(run.returncode, 1)
+        data = json.loads(run.stdout)
+        self.assertEqual(data["plan"], {"latest_start_day": 57, "max_failures": 2})
+        self.assertEqual(data["gain_hours"], 408)
+        self.assertFalse(data["passed"])
+
+    def test_impossible_retry_budget_is_null(self):
+        run = invoke("below", "--plan", "--json")
+        self.assertEqual(run.returncode, 1)
+        data = json.loads(run.stdout)
+        self.assertEqual(data["plan"], {"latest_start_day": 59, "max_failures": None})
+
+    def test_plan_text_distinguishes_zero_from_infeasible(self):
+        boundary = invoke("boundary", "--plan")
+        self.assertEqual(boundary.returncode, 0)
+        self.assertIn("Échecs tolérés à J+60 — 0", boundary.stdout.decode())
+        below = invoke("below", "--plan")
+        self.assertIn("même un succès immédiat", below.stdout.decode())
+
+    def test_plan_rejects_invalid_input(self):
+        run = invoke("invalid", "--plan", "--json")
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("error", json.loads(run.stderr))
+        self.assertEqual(run.stdout, b"")

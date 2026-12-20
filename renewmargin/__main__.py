@@ -7,7 +7,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 from .config import load_scenario
-from .model import Scenario, Result, simulate
+from .model import Plan, Result, Scenario, plan, simulate
 
 
 def _when(hour: int) -> str:
@@ -35,6 +35,15 @@ def _describe(case: Scenario, result: Result) -> str:
     )
 
 
+def _describe_plan(case: Scenario, limits: Plan) -> str:
+    start = ("impossible même à J+0" if limits.latest_start_day is None
+             else f"J+{limits.latest_start_day}")
+    failures = ("même un succès immédiat ne suffit pas" if limits.max_failures is None
+                else str(limits.max_failures))
+    return (f"Dernier départ possible pour le nombre d’échecs prévu — {start}\n"
+            f"Échecs tolérés à J+{case.first_day} — {failures}")
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="Simuler un calendrier de renouvellement TLS hors ligne.",
@@ -44,6 +53,8 @@ def main(argv=None) -> int:
     parser.add_argument("--json", action="store_true", help="sortie JSON")
     parser.add_argument("--compare", action="store_true",
                         help="comparer aux deux tiers sans changer le verdict principal")
+    parser.add_argument("--plan", action="store_true",
+                        help="calculer le dernier départ et le nombre maximal d’échecs")
     args = parser.parse_args(argv)
     try:
         case = load_scenario(args.scenario)
@@ -56,6 +67,10 @@ def main(argv=None) -> int:
     result = simulate(case)
     report = {"scenario": asdict(case), **asdict(result)}
     lines = [_describe(case, result)]
+    if args.plan:
+        limits = plan(case)
+        report["plan"] = asdict(limits)
+        lines.append(_describe_plan(case, limits))
     if args.compare:
         alternative = replace(case, first_attempt="two_thirds")
         other = simulate(alternative)
