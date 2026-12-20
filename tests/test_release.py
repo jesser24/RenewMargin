@@ -26,8 +26,16 @@ class ReleaseTests(TestCase):
                 gate.check_response("late", run, True)
 
     def test_requires_invalid_scenario_diagnostic(self):
-        with self.assertRaises(gate.CheckError):
-            gate.check_response("invalid", result(2, err=b"{}"), True)
+        for error in (b"{}", b'{"error":["deployment_hours"]}'):
+            with self.subTest(error=error), self.assertRaises(gate.CheckError):
+                gate.check_response("invalid", result(2, err=error), True)
+
+    def test_margin_is_an_integer_even_at_expiry(self):
+        for value in (False, 0.0, "0", None):
+            output = json.dumps({"passed": False, "margin_hours": value})
+            with self.subTest(value=value), self.assertRaises(gate.CheckError):
+                gate.check_response("expiry", result(1, output), True)
+        gate.check_response("expiry", result(1, b'{"passed":false,"margin_hours":0}'), True)
 
     def test_acceptance_files_are_present(self):
         # Local copies alongside these fixtures must not affect the suite.

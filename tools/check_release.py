@@ -41,9 +41,12 @@ def check_response(name, run, as_json):
         if not isinstance(data, dict):
             raise CheckError(f"{name}: expected a JSON object")
         if status == 2:
-            if "deployment_hours" not in str(data.get("error", "")):
+            error = data.get("error")
+            if not isinstance(error, str) or "deployment_hours" not in error:
                 raise CheckError(f"{name}: missing input error")
-        elif data.get("margin_hours") != margin or data.get("passed") is not (status == 0):
+        elif (type(data.get("margin_hours")) is not int
+              or data["margin_hours"] != margin
+              or data.get("passed") is not (status == 0)):
             raise CheckError(f"{name}: incorrect margin or verdict")
 
 
