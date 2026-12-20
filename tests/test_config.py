@@ -1,0 +1,55 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from renewmargin.config import load_scenario
+
+
+class ConfigTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "scenario.json"
+        self.data = dict(validity_days=64, first_attempt=60, failures=5,
+                         interval_hours=24, deployment_hours=0, minimum_hours=48)
+
+    def decode(self, raw):
+        self.path.write_bytes(raw)
+        return load_scenario(self.path)
+
+    def test_utf8_bom(self):
+        case = self.decode(json.dumps(self.data).encode("utf-8-sig"))
+        self.assertEqual(vars(case), self.data)
+
+    def test_bad_values(self):
+        for key in self.data:
+            for value in (True, False, None, -1, 1.0, "3", [], {}):
+                with self.subTest(field=key, value=value), self.assertRaises(ValueError):
+                    self.decode(json.dumps({**self.data, key: value}).encode())
+
+    def test_zero_duration_or_interval(self):
+        for key in ("validity_days", "interval_hours"):
+            with self.assertRaisesRegex(ValueError, key):
+                self.decode(json.dumps({**self.data, key: 0}).encode())
+
+    def test_missing(self):
+        with self.assertRaisesRegex(ValueError, "manquant"):
+            self.decode(b"{}")
+
+    def test_unknown(self):
+        with self.assertRaisesRegex(ValueError, "inconnu"):
+            self.decode(b'{"typo": 0}')
+
+    def test_duplicate(self):
+        with self.assertRaisesRegex(ValueError, "répétée"):
+            self.decode(b'{"failures":1,"failures":0}')
+
+    def test_invalid_input(self):
+        for raw in (b"[]", b"{", b"\xff", b"[" * 2000, b"9" * 19, b" " * 65537):
+            with self.subTest(size=len(raw)), self.assertRaises(ValueError):
+                self.decode(raw)
+
+    def test_missing_file(self):
+        with self.assertRaises(ValueError):
+            load_scenario(self.path)
