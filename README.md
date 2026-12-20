@@ -86,6 +86,30 @@ Avec `--plan --json`, consultez `plan.latest_start_day` et `plan.max_failures`. 
 
 L’option `--plan` ne change ni le fichier ni le code de sortie. Avec `--compare`, le plan porte uniquement sur le scénario d’origine.
 
+## Rejouer le même incident sur plusieurs durées
+
+Le fichier [control.json](examples/control.json) décrit une validité de 90 jours avec cinq échecs quotidiens et un seuil de 48 heures. Pour vérifier ce qui se passerait avec 64 et 45 jours, conservez ce fichier et lancez la commande suivante.
+
+```sh
+python3 -m renewmargin examples/control.json --also-days 64,45 --compare
+```
+
+| Validité | Marge en partant à J+60 | Départ aux deux tiers | Marge aux deux tiers |
+| --- | ---: | ---: | ---: |
+| 90 jours | +600 h | J+60 | +600 h |
+| 64 jours | −24 h | J+43 | +384 h |
+| 45 jours | −480 h | J+30 | +240 h |
+
+La commande renvoie **1** car seul le calendrier de 90 jours passe à J+60. Pour 45 jours de validité, le premier essai à J+60 survient déjà après l’échéance. Le simulateur continue jusqu’à J+65 pour mesurer le retard. Pour valider la règle des deux tiers sur les trois durées, partez du scénario corrigé de 64 jours.
+
+```sh
+python3 -m renewmargin examples/adjusted.json --also-days 90,45 --json
+```
+
+Cette commande renvoie **0**. Avec `--also-days`, le JSON contient un booléen global `passed` et un tableau `results`. Le premier résultat correspond toujours au fichier, suivi des durées supplémentaires dans l’ordre saisi. Chaque entrée reprend le format habituel, y compris les résultats de `--compare` ou de `--plan` si demandés. Seuls les verdicts de la règle de départ du fichier déterminent le code de sortie.
+
+Utilisez des entiers strictement positifs séparés par des virgules sans espaces. Les options répétées se cumulent. Une durée répétée, y compris celle du fichier, ou une liste invalide produit le code **2** sans rapport partiel. Les rapports et les messages d’erreur sont encodés en UTF-8.
+
 ## Décrire un scénario
 
 Copiez [examples/late.json](examples/late.json) puis modifiez les six champs obligatoires.
