@@ -179,7 +179,9 @@ python3 -I -S tools/check_release.py
 
 Sous PowerShell, utilisez `py -3 -I -S tools/check_release.py`. Le script exécute les tests, construit une archive portable dans un répertoire temporaire, puis compare ses réponses à celles du module source. Il contrôle les huit exemples en texte et en JSON, les codes de retour et les marges attendues. Il laisse le dossier `dist` intact.
 
-Un contrôle réussi renvoie le code **0** et écrit `{"ok": true, "examples": 8, "comparisons": 16}` sur la sortie standard. Un échec renvoie **1** avec `ok` à `false` et une indication dans `error`. Les journaux des tests vont sur la sortie d’erreur. Pour conserver le résultat dans un pipeline, redirigez uniquement la sortie standard et laissez le pipeline vérifier le code de retour.
+Un contrôle réussi renvoie le code **0** et écrit un objet JSON sur la sortie standard. Le champ `tests` contient le nombre de tests exécutés. Les champs `examples` et `comparisons` indiquent le nombre de scénarios et de comparaisons entre versions. Le contrôle exige au moins un test, sans test ignoré ni échec attendu. Les scénarios qui doivent être refusés font l’objet de tests ordinaires qui vérifient explicitement le code de refus.
+
+Un échec renvoie **1** avec `ok` à `false` et une indication dans `error`. Les journaux des tests vont sur la sortie d’erreur. Pour conserver le résultat dans un pipeline, redirigez uniquement la sortie standard et laissez le pipeline vérifier le code de retour.
 
 Le contrôle valide le comportement du logiciel. Par exemple, il attend que `late.json` soit refusé avec 24 heures de retard. Pour valider le calendrier de votre équipe, ajoutez ensuite une étape distincte qui exécute `python3 -m renewmargin mon-scenario.json --json` avec votre fichier de paramètres.
 
