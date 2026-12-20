@@ -18,11 +18,15 @@ def result(code, out=b"", err=b""):
     return CompletedProcess([], code, stdout=out, stderr=err)
 
 
-def detailed_result(code, margin, other, interval, other_interval, **changes):
+def detailed_result(code, margin, other, limits, other_limits, **changes):
+    interval, minimum = limits
+    other_interval, other_minimum = other_limits
     fields = dict(passed=code == 0, margin_hours=margin, gain_hours=other - margin,
                   two_thirds=dict(passed=True, margin_hours=other,
-                                  plan=dict(max_interval_hours=other_interval, shortfall_hours=0)),
-                  plan=dict(max_interval_hours=interval, shortfall_hours=max(0, 48 - margin)))
+                                  plan=dict(max_interval_hours=other_interval, shortfall_hours=0,
+                                            min_validity_days=other_minimum)),
+                  plan=dict(max_interval_hours=interval, shortfall_hours=max(0, 48 - margin),
+                            min_validity_days=minimum))
     fields.update(changes)
     return result(code, json.dumps(fields).encode())
 
@@ -64,18 +68,24 @@ class ReleaseTests(TestCase):
         self.assertNotIn("PYTHONVERBOSE", env)
 
     def test_accepts_expected_negative_scenario(self):
-        valid = detailed_result(1, -24, 384, 9, 91)
+        valid = detailed_result(1, -24, 384, (9, 67), (91, 21))
         gate.check_response("late", valid, True)
         for change in ({"gain_hours": 407}, {"gain_hours": 408.0}, {"two_thirds": None},
                        {"two_thirds": {"passed": False, "margin_hours": 384}},
                        {"two_thirds": {"passed": True, "margin_hours": 385}}):
             with self.subTest(change=change), self.assertRaisesRegex(gate.CheckError, "comparison"):
-                gate.check_response("late", detailed_result(1, -24, 384, 9, 91, **change), True)
+                run = detailed_result(1, -24, 384, (9, 67), (91, 21), **change)
+                gate.check_response("late", run, True)
         for interval in (None, 0, 9.0, 10):
             with self.subTest(interval=interval), self.assertRaisesRegex(gate.CheckError, "interval"):
-                gate.check_response("late", detailed_result(1, -24, 384, interval, 91), True)
+                run = detailed_result(1, -24, 384, (interval, 67), (91, 21))
+                gate.check_response("late", run, True)
+        for value in (66, 67.0, None):
+            with self.subTest(days=value), self.assertRaisesRegex(gate.CheckError, "minimum"):
+                run = detailed_result(1, -24, 384, (9, value), (91, 21))
+                gate.check_response("late", run, True)
         for field, value in (("max_interval_hours", 9), ("shortfall_hours", 72),
-                             ("shortfall_hours", False)):
+                             ("shortfall_hours", False), ("min_validity_days", 67)):
             data = json.loads(valid.stdout)
             data["two_thirds"]["plan"][field] = value
             with self.subTest(field=field, value=value), self.assertRaisesRegex(
@@ -117,10 +127,11 @@ class ReleaseTests(TestCase):
             output = json.dumps({"passed": False, "margin_hours": value})
             with self.subTest(value=value), self.assertRaises(gate.CheckError):
                 gate.check_response("expiry", result(1, output), True)
-        gate.check_response("expiry", detailed_result(1, 0, 408, None, None), True)
+        fixture = (1, 0, 408, (None, 66), (None, 18))
+        gate.check_response("expiry", detailed_result(*fixture), True)
         for plan in (None, {}, {"max_interval_hours": 0}):
             with self.subTest(plan=plan), self.assertRaisesRegex(gate.CheckError, "interval"):
-                gate.check_response("expiry", detailed_result(1, 0, 408, None, None, plan=plan), True)
+                gate.check_response("expiry", detailed_result(*fixture, plan=plan), True)
 
     def test_acceptance_files_are_present(self):
         self.assertEqual(set(gate.EXPECTED_DETAILS), set(gate.EXPECTED) - {"invalid"})
@@ -159,7 +170,7 @@ class ReleaseTests(TestCase):
 
     def test_replays_same_commands_from_same_directories(self):
         text = result(0, b"OK | Marge +600 h | Seuil 48 h\n")
-        data = detailed_result(0, 600, 600, 134, 134)
+        data = detailed_result(0, 600, 600, (134, 67), (134, 21))
         with tempfile.TemporaryDirectory() as temp, patch.object(
                 gate, "EXPECTED", {"control": (0, 600)}
         ), patch.object(gate, "execute", side_effect=[result(0)] + [text] * 4 + [data] * 4) as run:
