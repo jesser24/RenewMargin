@@ -143,6 +143,22 @@ class ReadmeTests(unittest.TestCase):
                 else:
                     self.assertIn("Bilan — 1/3", run.stdout)
 
+        args = ["examples/adjusted.json", "--also-days", "21,20", "--plan"]
+        self.assertIn("python3 -m renewmargin " + " ".join(args), README)
+        run = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args],
+                             cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8")
+        self.assertEqual(run.returncode, 1, run.stderr)
+        _, base, boundary, below = run.stdout.split("Validité de ")
+        self.assertIn("64 jours", base)
+        for section in (boundary, below):
+            self.assertIn("Première tentative J+14", section)
+            self.assertIn("Déploiement J+19", section)
+        self.assertIn("OK | Marge +48 h", boundary)
+        self.assertIn("ÉCHEC | Marge +24 h", below)
+        self.assertIn("Intervalle maximal entre tentatives — 19 h", below)
+        self.assertEqual(run.stdout.splitlines()[-1], "Bilan — 2/3 calendriers acceptés")
+        self.assertIn(run.stdout.splitlines()[-1], README)
+
     def test_new_report_example(self):
         args = ["examples/adjusted.json", "--also-days", "90,45", "--plan", "--json"]
         self.assertIn("python3 -m renewmargin " + " ".join(args) + " --output rapport.json", REPORTS)

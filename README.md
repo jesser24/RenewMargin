@@ -75,6 +75,14 @@ Pour tester le calendrier corrigé dans une étape CI, exécutez directement la 
 python3 -m renewmargin examples/adjusted.json --json
 ```
 
+Pour contrôler aussi les durées les plus courtes que votre équipe prévoit de gérer, ajoutez `--also-days`. Par exemple, ces deux durées synthétiques montrent où le calendrier corrigé atteint sa limite.
+
+```sh
+python3 -m renewmargin examples/adjusted.json --also-days 21,20 --plan
+```
+
+Le départ tombe à J+14 dans les deux cas. Après cinq échecs quotidiens, le déploiement à J+19 laisse **48 h** sur 21 jours et **24 h** sur 20 jours. La commande affiche `Bilan — 2/3 calendriers acceptés`, car elle évalue aussi les 64 jours du fichier. Elle renvoie **1**. Le [guide des calendriers](docs/calendriers.md) explique comment comparer les deux plans avec `--compare --plan`.
+
 | Code | Signification | Décision possible |
 | --- | --- | --- |
 | 0 | Marge strictement positive et au moins égale au seuil | Accepter le calendrier |
