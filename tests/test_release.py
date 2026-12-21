@@ -1,6 +1,7 @@
 """Prove that the offline release gate fails closed on regressions."""
 
 from contextlib import redirect_stdout
+from functools import partial
 from io import StringIO
 import json
 import os
@@ -342,56 +343,73 @@ class ReleaseTests(TestCase):
                 gate.check_schema(bad)
         return result(0, raw)
 
+    def check_summary_mutations(self, validate, summary):
+        """Detect a bad field even if both launchers reproduce it identically."""
+        validate(summary)
+        for altered in (result(1 - summary.returncode, summary.stdout),
+                        result(summary.returncode, summary.stdout, b"warning")):
+            with self.assertRaisesRegex(gate.CheckError, "streams"):
+                validate(altered)
+
+        def changed(data):
+            return result(summary.returncode, json.dumps(data).encode())
+
+        data = json.loads(summary.stdout)
+        sections = [None] + [key for key, value in data.items() if isinstance(value, dict)]
+        for section in sections:
+            record = data[section] if section else data
+            with self.subTest(section=section), self.assertRaises(gate.CheckError) as caught:
+                record["synthetic-private"] = 0
+                validate(changed(data))
+            del record["synthetic-private"]
+            self.assertNotIn("synthetic-private", str(caught.exception))
+            for key, old in list(record.items()):
+                with self.subTest(section=section, missing=key), self.assertRaises(gate.CheckError):
+                    del record[key]
+                    validate(changed(data))
+                record[key] = old
+                if isinstance(old, dict):
+                    continue
+                wrong_type = int(old) if type(old) is bool else float(old)
+                wrong_value = not old if type(old) is bool else old + 1
+                for replacement in (None, wrong_type, wrong_value):
+                    with self.subTest(section=section, key=key, value=replacement):
+                        record[key] = replacement
+                        with self.assertRaisesRegex(gate.CheckError, key):
+                            validate(changed(data))
+                record[key] = old
+
     def check_summary_replays(self):
         text, detail = example("late", detailed=False), example("late")
         runs = [result(0)] + [text] * 8 + [detail] * 8
+        expected_commands = []
         for count in (2, 3):
-            args = ["examples/late.json", "--failures", str(count), "--also-days", "90",
-                    "--summary", "--json", "--compare"]
-            summary = run_command([sys.executable, "-S", "-m", "renewmargin", *args],
-                                  cwd=gate.ROOT, capture_output=True, timeout=10)
-            gate.check_failure_summary(count, summary)
-            runs.extend([summary] * 8)
-            for section in (None, "two_thirds", "failure_override"):
-                base = json.loads(summary.stdout)
-                record = base[section] if section else base
-                record["synthetic-private"] = 0
-                with self.subTest(section=section), self.assertRaises(gate.CheckError) as caught:
-                    gate.check_failure_summary(count, result(summary.returncode, json.dumps(base)))
-                self.assertNotIn("synthetic-private", str(caught.exception))
-            for altered in (result(1 - summary.returncode, summary.stdout),
-                            result(summary.returncode, summary.stdout, b"warning")):
-                with self.assertRaisesRegex(gate.CheckError, "streams"):
-                    gate.check_failure_summary(count, altered)
-            for section in (None, "two_thirds", "failure_override"):
-                base = json.loads(summary.stdout)
-                record = base[section] if section else base
-                for key, old in record.items():
-                    if isinstance(old, dict):
-                        continue
-                    for replacement in (None, int(old) if type(old) is bool else float(old), -1):
-                        with self.subTest(count=count, section=section, key=key, value=replacement):
-                            record[key] = replacement
-                            with self.assertRaisesRegex(gate.CheckError, key):
-                                gate.check_failure_summary(count, result(summary.returncode, json.dumps(base)))
-                    record[key] = old
+            flags = ["--failures", str(count), "--also-days", "90", "--summary", "--json", "--compare"]
+            expected_commands.append((flags, partial(gate.check_failure_summary, count)))
         for delay in (3, 4):
-            args = ["examples/late.json", "--validity-days", "21", "--also-days", "20,22",
-                    "--first-attempt", "13", "--failures", "2", "--interval-hours", "9",
-                    "--deployment-hours", str(delay), "--minimum-hours", "147",
-                    "--summary", "--json", "--compare"]
-            summary = run_command([sys.executable, "-S", "-m", "renewmargin", *args],
-                                  cwd=gate.ROOT, capture_output=True, timeout=10)
-            gate.check_deployment_summary(delay, summary)
-            runs.extend([summary] * 8)
+            flags = ["--validity-days", "21", "--also-days", "20,22", "--first-attempt", "13",
+                     "--failures", "2", "--interval-hours", "9", "--deployment-hours", str(delay),
+                     "--minimum-hours", "147", "--summary", "--json", "--compare"]
+            expected_commands.append((flags, partial(gate.check_deployment_summary, delay)))
+
+        fixture = gate.ROOT / "examples/late.json"
+        first_summary = len(runs)
+        for flags, validate in expected_commands:
+            with self.subTest(flags=flags):
+                summary = run_command([sys.executable, "-S", "-m", "renewmargin", fixture, *flags],
+                                      cwd=gate.ROOT, capture_output=True, timeout=10)
+                self.check_summary_mutations(validate, summary)
+                runs.extend([summary] * 8)
         runs.extend([result(0, (gate.ROOT / "docs/scenario.schema.json").read_bytes())] * 4)
         with patch.object(gate, "EXPECTED", {"late": (1, -24)}), patch.object(
                 gate, "execute", side_effect=runs) as replay:
             self.assertEqual(gate.check_examples(gate.ROOT), (13, 26))
-            for i, count in ((17, "2"), (25, "3")):
-                for call in replay.call_args_list[i:i+8]:
-                    self.assertEqual(call.args[0][-7:], ["--failures", count, "--also-days", "90",
-                                                         "--summary", "--json", "--compare"])
+            for index, (flags, _) in enumerate(expected_commands):
+                start = first_summary + 8 * index
+                for offset, call in enumerate(replay.call_args_list[start:start + 8]):
+                    source = fixture if offset < 4 else "--stdin"
+                    self.assertEqual(call.args[0][4:], [source, *flags])
+                    self.assertEqual(call.kwargs["payload"], b"" if offset < 4 else fixture.read_bytes())
 
     def test_failed_tests_do_not_build(self):
         log = StringIO()
