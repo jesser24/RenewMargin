@@ -7,7 +7,7 @@ from zipfile import ZipFile, ZipInfo
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ("__init__.py", "__main__.py", "config.py", "model.py")
+MODULES = ("__init__.py", "__main__.py", "config.py", "model.py", "report.py")
 LAUNCHER = b'import runpy\nrunpy.run_module("renewmargin", run_name="__main__")\n'
 
 

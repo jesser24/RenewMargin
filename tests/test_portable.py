@@ -36,7 +36,7 @@ class PortableTests(unittest.TestCase):
             self.assertIsNone(app.testzip())
             self.assertCountEqual(app.namelist(), [
                 "__main__.py", "renewmargin/__init__.py", "renewmargin/__main__.py",
-                "renewmargin/model.py", "renewmargin/config.py",
+                "renewmargin/model.py", "renewmargin/config.py", "renewmargin/report.py",
             ])
 
     def test_only_a_no_argument_build_replaces_the_archive(self):
