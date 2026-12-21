@@ -35,6 +35,7 @@ class Report:
     source: Scenario
     also_days: tuple[int, ...] = ()
     failures: int | None = None
+    first_attempt: int | str | None = None
     json: bool = False
     compare: bool = False
     attempts: bool = False
@@ -61,6 +62,12 @@ class Report:
             type(self.failures) is not int or not 0 <= self.failures < _INPUT_LIMIT
         ):
             raise ValueError("nombre d’échecs invalide")
+        start = self.first_attempt
+        if start is not None and not (
+            (type(start) is int and 0 <= start < _INPUT_LIMIT)
+            or (type(start) is str and start == "two_thirds")
+        ):
+            raise ValueError("règle de première tentative invalide")
         validate_durations(self.also_days, self.source.validity_days)
 
     @property
@@ -69,6 +76,17 @@ class Report:
             return None
         return {"original": self.source.failures, "simulated": self.failures}
 
+    def overrides(self) -> dict:
+        """Record explicit choices, even when they match the original value."""
+        changes = {}
+        if self.failures is not None:
+            changes["failure_override"] = self.failure_override
+        if self.first_attempt is not None:
+            changes["first_attempt_override"] = {
+                "original": self.source.first_attempt, "simulated": self.first_attempt,
+            }
+        return changes
+
     def write(self, out: TextIO) -> bool:
         """Return the primary verdict after each write reports its full length.
 
@@ -76,7 +94,11 @@ class Report:
         """
         if not callable(getattr(out, "write", None)):
             raise TypeError("un flux texte en écriture est nécessaire")
-        base = self.source if self.failures is None else replace(self.source, failures=self.failures)
+        base = self.source
+        if self.failures is not None:
+            base = replace(base, failures=self.failures)
+        if self.first_attempt is not None:
+            base = replace(base, first_attempt=self.first_attempt)
         return _write_reports(base, (base.validity_days, *self.also_days), self, out)
 
 
@@ -185,8 +207,7 @@ def _render(case: Scenario, result: Result, options: Report) -> str:
     if options.json:
         report = _json_summary(case, result, options)
         report["scenario"] = asdict(case)
-        if options.failures is not None:
-            report["failure_override"] = options.failure_override
+        report.update(options.overrides())
         if options.compare:
             report["two_thirds"] = _json_summary(alternative, other, options)
             report["gain_hours"] = gain
@@ -214,13 +235,12 @@ def _write_summary(base: Scenario, days: tuple[int, ...], options: Report, out: 
         other = summarize(replace(base, validity_days=d, first_attempt="two_thirds") for d in days)
     if options.json:
         report = asdict(original)
-        if options.failures is not None:
-            report["failure_override"] = options.failure_override
+        report.update(options.overrides())
         if other is not None:
             report["two_thirds"] = asdict(other)
         _emit(out, json.dumps(report, sort_keys=True) + "\n")
     else:
-        label = "Simulation" if options.failures is not None else "Fichier"
+        label = "Simulation" if options.overrides() else "Fichier"
         _emit(out, _summary_line(label, original) + "\n")
         if other is not None:
             _emit(out, _summary_line("Deux tiers", other) + "\n")
@@ -228,6 +248,12 @@ def _write_summary(base: Scenario, days: tuple[int, ...], options: Report, out: 
 
 
 def _write_reports(base: Scenario, days: tuple[int, ...], options: Report, out: TextIO) -> bool:
+    if options.first_attempt is not None and not options.json:
+        def rule(value):
+            return "deux tiers" if value == "two_thirds" else f"J+{value}"
+
+        _emit(out, f"Départ simulé — {rule(base.first_attempt)} | "
+                   f"Départ initial — {rule(options.source.first_attempt)}\n")
     if options.failures is not None and not options.json:
         _emit(out, f"Échecs simulés — {base.failures} | Valeur du fichier — "
                    f"{options.source.failures}\n")

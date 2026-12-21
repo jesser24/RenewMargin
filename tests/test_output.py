@@ -39,6 +39,7 @@ class OutputTests(unittest.TestCase):
 
     def test_file_matches_stdout_for_each_format_and_verdict(self):
         self.check_failure_overrides()
+        self.check_start_overrides()
         for scenario, code in ((VALID, 0), (LATE, 1)):
             for mode in ([], ["--json"]):
                 for durations in ([], ["--also-days", "90,45"]):
@@ -58,6 +59,20 @@ class OutputTests(unittest.TestCase):
                             self.assertIs(report.write(sink), code == 0)
                             expected = baseline.stdout.decode("utf-8").replace("\r\n", "\n")
                             self.assertEqual(sink.getvalue(), expected)
+
+    def check_start_overrides(self):
+        source = load_scenario(LATE)
+        for start, margin in ((0, 1416), (57, 48), (58, 24), (60, -24), ("two_thirds", 384)):
+            for summary in (False, True):
+                with self.subTest(start=start, summary=summary):
+                    report = Report(source=source, first_attempt=start, json=True, summary=summary)
+                    out = StringIO()
+                    self.assertIs(report.write(out), margin >= 48)
+                    data = json.loads(out.getvalue())
+                    self.assertEqual(data["first_attempt_override"], {"original": 60, "simulated": start})
+                    self.assertEqual(data["minimum_margin_hours" if summary else "margin_hours"], margin)
+                    self.assertNotIn("failure_override", data)
+                    self.assertEqual(source.first_attempt, 60)
 
     def check_failure_overrides(self):
         """Compare a saved simulation to editing only failures in a temporary copy."""
@@ -136,6 +151,8 @@ class OutputTests(unittest.TestCase):
         for invalid in ({"also_days": (90, 45, 45)}, {"also_days": (64,)},
                         {"also_days": (True,)}, {"also_days": (0,)}, {"also_days": (10**18,)},
                         {"failures": -1}, {"failures": False}, {"failures": 10**18},
+                        {"first_attempt": -1}, {"first_attempt": False}, {"first_attempt": 10**18},
+                        {"first_attempt": "57"}, {"first_attempt": "other"}, {"first_attempt": 57.0},
                         {"summary": True, "plan": True}, {"summary": True, "attempts": True}):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 Report(source=source, **invalid)
