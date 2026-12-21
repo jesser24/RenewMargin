@@ -114,7 +114,8 @@ class OutputTests(unittest.TestCase):
             validate_hours(0, None)
         with self.assertRaisesRegex(ValueError, "inconnu"):
             validate_overrides({"unknown": 1})
-        for field in ("interval_hours", "deployment_hours", "failures", "first_attempt", "minimum_hours"):
+        for field in ("interval_hours", "deployment_hours", "failures", "first_attempt",
+                      "minimum_hours", "validity_days"):
             for value in (False, -1, 10**18, "1"):
                 with self.subTest(field=field, value=value):
                     with self.assertRaises(ValueError) as parsed:
@@ -148,6 +149,10 @@ class OutputTests(unittest.TestCase):
         edited = self.folder / "copy.json"
         variants = [{"failures": n} for n in (0, 2, 3, 5, 19, 20)]
         variants.extend([
+            {"validity_days": 1}, {"validity_days": 64}, {"validity_days": 10**18 - 1},
+            {"validity_days": 21, "first_attempt": "two_thirds", "failures": 5},
+            {"validity_days": 67, "first_attempt": 60, "failures": 5, "interval_hours": 24,
+             "deployment_hours": 1, "minimum_hours": 47},
             {"failures": 0, "first_attempt": 0},
             {"failures": 3, "first_attempt": 59},
             {"failures": 5, "first_attempt": "two_thirds"},
@@ -188,9 +193,12 @@ class OutputTests(unittest.TestCase):
                         self.assertEqual(vars(report.source), original)
                         saved = json.loads(self.file.read_bytes())
                         self.file.unlink()
-                        for item in saved.get("results", [saved]):
+                        for index, item in enumerate(saved.get("results", [saved])):
                             for field, value in changes.items():
                                 key = "failure_override" if field == "failures" else field + "_override"
+                                if field == "validity_days" and index:
+                                    self.assertNotIn(key, item)
+                                    continue
                                 self.assertEqual(item.pop(key), {"original": original[field], "simulated": value})
                         self.assertEqual(saved, json.loads(out.getvalue()))
             self.assertEqual(json.loads(source.read_bytes()), original)
@@ -237,6 +245,7 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(data["success_hour"], source.first_day * 24 + maximum**2)
         self.assertEqual(data["attempts"][-1]["number"], maximum + 1)
         for invalid in ({"also_days": (90, 45, 45)}, {"also_days": (64,)},
+                        {"validity_days": 0}, {"validity_days": 90, "also_days": (45, 90)},
                         {"also_days": (True,)}, {"also_days": (0,)}, {"also_days": (10**18,)},
                         {"failures": -1}, {"failures": False}, {"failures": 10**18},
                         {"first_attempt": -1}, {"first_attempt": False}, {"first_attempt": 10**18},

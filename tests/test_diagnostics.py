@@ -34,6 +34,8 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertFalse(out.getvalue())
 
         for args in (["--also-days", "0"], ["--also-days", "45,045"],
+                     ["--validity-days", "0"], ["--validity-days", "9" * 19],
+                     ["--also-days", "45,090", "--validity-days", "90"],
                      ["--also-days", "7,"], ["--failures", "1.5"], ["--first-attempt", "2/3"],
                      ["--interval-hours", "0"], ["--deployment-hours", "-1"],
                      ["--minimum-hours", "-1"], ["--minimum-hours", "9" * 19]):
@@ -239,6 +241,13 @@ class DiagnosticsTests(unittest.TestCase):
             (["--schema", "--interval-hours", "1"], "--schema"),
             (["--schema", "--deployment-hours", "0"], "--schema"),
             (["--schema", "--minimum-hours", "0"], "--schema"),
+            (["--schema", "--validity-days", "45"], "--schema"),
+            ([VALID, "--validity-days"], "--validity-days"),
+            ([VALID, "--validity-days=64", "--validity-days", "45"], "--validity-days"),
+            ([VALID, "--validity-days=0.5"], "--validity-days"),
+            ([VALID, "--validity-days=-1"], "--validity-days"),
+            ([VALID, "--validity-days", "１"], "--validity-days"),
+            ([VALID, "--validity-days", "45", "--also-days", "60,045"], "position 2"),
             ([VALID, "--minimum-hours"], "--minimum-hours"),
             ([VALID, "--minimum-hours=0", "--minimum-hours", "1"], "--minimum-hours"),
             ([VALID, "--minimum-hours=1.5"], "--minimum-hours"),
