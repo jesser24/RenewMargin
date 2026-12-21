@@ -1,9 +1,10 @@
 import json
 import tempfile
 import unittest
+from io import BytesIO
 from pathlib import Path
 
-from renewmargin.config import load_scenario, scenario_schema
+from renewmargin.config import MAX_BYTES, load_scenario, read_scenario, scenario_schema
 
 
 class ConfigTests(unittest.TestCase):
@@ -19,8 +20,20 @@ class ConfigTests(unittest.TestCase):
         return load_scenario(self.path)
 
     def test_utf8_bom(self):
-        case = self.decode(json.dumps(self.data).encode("utf-8-sig"))
+        raw = json.dumps(self.data).encode("utf-8-sig")
+        case = self.decode(raw)
         self.assertEqual(vars(case), self.data)
+
+        class Fragments(BytesIO):
+            def read(self, size):
+                return super().read(min(1, size))
+
+        stream = Fragments(raw)
+        self.assertEqual(read_scenario(stream), case)
+        self.assertFalse(stream.closed)
+        self.assertEqual(stream.tell(), len(raw))
+        with self.assertRaisesRegex(ValueError, "JSON invalide"):
+            read_scenario(Fragments(raw + b"{}"))
 
     def test_bad_values(self):
         for token in ("1.0", "1e0"):
@@ -83,6 +96,13 @@ class ConfigTests(unittest.TestCase):
             self.decode(b'{"failures":1,"failures":0}')
 
     def test_invalid_input(self):
+        complete = json.dumps(self.data).encode().ljust(MAX_BYTES)
+        self.assertEqual(read_scenario(BytesIO(complete)), self.decode(complete))
+        oversized = BytesIO(complete + b"  extra")
+        with self.assertRaisesRegex(ValueError, "64 Kio"):
+            read_scenario(oversized)
+        self.assertEqual(oversized.tell(), MAX_BYTES + 1)
+        self.assertFalse(oversized.closed)
         for raw in (b"[]", b"{", b"\xff", b"[" * 2000, b"9" * 19, b" " * 65537):
             with self.subTest(size=len(raw)), self.assertRaises(ValueError):
                 self.decode(raw)
@@ -108,3 +128,9 @@ class ConfigTests(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "accès refusé") as failure:
             load_scenario(self.path)
         self.assertNotIn("synthetic-path", str(failure.exception))
+        for error in (denied, ValueError("synthetic-path")):
+            stream = BytesIO()
+            with patch.object(stream, "read", side_effect=error):
+                with self.assertRaisesRegex(ValueError, "lecture") as failure:
+                    read_scenario(stream)
+                self.assertNotIn("synthetic-path", str(failure.exception))

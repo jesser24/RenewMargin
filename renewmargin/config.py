@@ -3,6 +3,7 @@
 import json
 from dataclasses import fields
 from pathlib import Path
+from typing import BinaryIO
 
 from .model import Scenario, minimum_input
 
@@ -59,13 +60,31 @@ def load_scenario(path: Path) -> Scenario:
         if not path.is_file():
             raise ValueError("fichier local introuvable ou non ordinaire")
         with path.open("rb") as stream:
-            raw = stream.read(MAX_BYTES + 1)
+            return read_scenario(stream)
     except PermissionError:
         raise ValueError("accès refusé au fichier du scénario") from None
     except OSError:
         raise ValueError("lecture du fichier du scénario impossible") from None
+
+
+def read_scenario(stream: BinaryIO) -> Scenario:
+    """Read one bounded UTF-8 document to EOF without closing the caller's stream."""
+    raw = bytearray()
+    # A short read need not mark EOF. Reserve one byte to detect excess data
+    # even when the first 64 KiB already form a valid JSON document.
+    while len(raw) <= MAX_BYTES:
+        remaining = MAX_BYTES + 1 - len(raw)
+        try:
+            chunk = stream.read(remaining)
+        except (OSError, ValueError):
+            raise ValueError("lecture du scénario impossible") from None
+        if not isinstance(chunk, bytes) or len(chunk) > remaining:
+            raise ValueError("flux binaire du scénario illisible")
+        if not chunk:
+            break
+        raw.extend(chunk)
     if len(raw) > MAX_BYTES:
-        raise ValueError("fichier de plus de 64 Kio")
+        raise ValueError("scénario de plus de 64 Kio")
     try:
         data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique_pairs,
                           parse_int=_integer)
