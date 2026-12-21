@@ -16,6 +16,7 @@ _OVERRIDE_KEYS = {
     "first_attempt": "first_attempt_override",
     "interval_hours": "interval_hours_override",
     "deployment_hours": "deployment_hours_override",
+    "minimum_hours": "minimum_hours_override",
 }
 
 
@@ -65,6 +66,7 @@ class Report:
     first_attempt: int | str | None = None
     interval_hours: int | None = None
     deployment_hours: int | None = None
+    minimum_hours: int | None = None
     json: bool = False
     compare: bool = False
     attempts: bool = False
@@ -279,6 +281,9 @@ def _write_reports(base: Scenario, days: tuple[int, ...], options: Report, out: 
     if options.deployment_hours is not None and not options.json:
         _emit(out, f"Déploiement simulé — {base.deployment_hours} h | Durée initiale — "
                    f"{options.source.deployment_hours} h\n")
+    if options.minimum_hours is not None and not options.json:
+        _emit(out, f"Seuil simulé — {base.minimum_hours} h | Seuil initial — "
+                   f"{options.source.minimum_hours} h\n")
     if options.summary:
         return _write_summary(base, days, options, out)
     if len(days) == 1:

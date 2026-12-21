@@ -41,6 +41,7 @@ class OutputTests(unittest.TestCase):
         self.check_combined_overrides()
         self.check_start_overrides()
         self.check_timing_overrides()
+        self.check_threshold_overrides()
         for scenario, code in ((VALID, 0), (LATE, 1)):
             for mode in ([], ["--json"]):
                 for durations in ([], ["--also-days", "90,45"]):
@@ -60,6 +61,32 @@ class OutputTests(unittest.TestCase):
                             self.assertIs(report.write(sink), code == 0)
                             expected = baseline.stdout.decode("utf-8").replace("\r\n", "\n")
                             self.assertEqual(sink.getvalue(), expected)
+
+    def check_threshold_overrides(self):
+        # A threshold changes acceptance and deadlines, never the timestamps.
+        source = load_scenario(ROOT / "examples/boundary.json")
+        for threshold, passed in ((0, True), (48, True), (49, False), (10**18 - 1, False)):
+            with self.subTest(threshold=threshold):
+                out = StringIO()
+                report = Report(source=source, minimum_hours=threshold, json=True, compare=True,
+                                plan=True, attempts=True)
+                self.assertIs(report.write(out), passed)
+                data = json.loads(out.getvalue())
+                self.assertEqual(data["minimum_hours_override"], {"original": 48, "simulated": threshold})
+                self.assertEqual(data["scenario"]["minimum_hours"], threshold)
+                self.assertEqual(data["margin_hours"], 48)
+                self.assertEqual(data["deployed_hour"], 1488)
+                self.assertEqual(data["plan"]["shortfall_hours"], max(0, threshold - 48))
+                self.assertIs(data["attempts"][0]["would_pass"], passed)
+                self.assertIs(data["two_thirds"]["passed"], threshold <= 456)
+                self.assertEqual(source.minimum_hours, 48)
+        out = StringIO()
+        expired = replace(source, deployment_hours=96)
+        self.assertFalse(Report(source=expired, minimum_hours=0, json=True, plan=True).write(out))
+        data = json.loads(out.getvalue())
+        self.assertEqual(data["margin_hours"], 0)
+        self.assertEqual(data["plan"]["shortfall_hours"], 1)
+        self.assertEqual(data["plan"]["latest_deployment_hour"], 1535)
 
     def check_timing_overrides(self):
         source = load_scenario(LATE)
@@ -87,7 +114,7 @@ class OutputTests(unittest.TestCase):
             validate_hours(0, None)
         with self.assertRaisesRegex(ValueError, "inconnu"):
             validate_overrides({"unknown": 1})
-        for field in ("interval_hours", "deployment_hours", "failures", "first_attempt"):
+        for field in ("interval_hours", "deployment_hours", "failures", "first_attempt", "minimum_hours"):
             for value in (False, -1, 10**18, "1"):
                 with self.subTest(field=field, value=value):
                     with self.assertRaises(ValueError) as parsed:
