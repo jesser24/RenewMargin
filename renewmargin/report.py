@@ -57,9 +57,21 @@ class Report:
         return {"original": self.source.failures, "simulated": self.failures}
 
     def write(self, out: TextIO) -> bool:
-        """Stream to a caller-owned text sink and return the primary verdict."""
+        """Return the primary verdict after each write reports its full length.
+
+        The caller owns flushing and closing. A short write raises OSError.
+        """
+        if not callable(getattr(out, "write", None)):
+            raise TypeError("un flux texte en écriture est nécessaire")
         base = self.source if self.failures is None else replace(self.source, failures=self.failures)
         return _write_reports(base, (base.validity_days, *self.also_days), self, out)
+
+
+def _emit(out: TextIO, text: str) -> None:
+    # Retrying the whole chunk would duplicate any prefix already written.
+    written = out.write(text)
+    if type(written) is not int or written != len(text):
+        raise OSError("écriture incomplète du rapport")
 
 
 def _when(hour: int) -> str:
@@ -187,24 +199,24 @@ def _write_summary(base: Scenario, days: tuple[int, ...], options: Report, out: 
             report["failure_override"] = options.failure_override
         if other is not None:
             report["two_thirds"] = asdict(other)
-        print(json.dumps(report, sort_keys=True), file=out)
+        _emit(out, json.dumps(report, sort_keys=True) + "\n")
     else:
         label = "Simulation" if options.failures is not None else "Fichier"
-        print(_summary_line(label, original), file=out)
+        _emit(out, _summary_line(label, original) + "\n")
         if other is not None:
-            print(_summary_line("Deux tiers", other), file=out)
+            _emit(out, _summary_line("Deux tiers", other) + "\n")
     return original.passed
 
 
 def _write_reports(base: Scenario, days: tuple[int, ...], options: Report, out: TextIO) -> bool:
     if options.failures is not None and not options.json:
-        print(f"Échecs simulés — {base.failures} | Valeur du fichier — "
-              f"{options.source.failures}", file=out)
+        _emit(out, f"Échecs simulés — {base.failures} | Valeur du fichier — "
+                   f"{options.source.failures}\n")
     if options.summary:
         return _write_summary(base, days, options, out)
     if len(days) == 1:
         result = simulate(base)
-        print(_render(base, result, options), file=out)
+        _emit(out, _render(base, result, options) + "\n")
         return result.passed
 
     cases = (replace(base, validity_days=d) for d in days)
@@ -212,20 +224,19 @@ def _write_reports(base: Scenario, days: tuple[int, ...], options: Report, out: 
         # The sorted JSON envelope needs its verdict before the first row.
         # Only the lifetime changes, so the shortest one determines success.
         passed = min(days) >= minimum_validity_days(base)
-        out.write('{"passed": ' + json.dumps(passed) + ', "results": [')
+        _emit(out, '{"passed": ' + json.dumps(passed) + ', "results": [')
         for index, case in enumerate(cases):
             if index:
-                out.write(", ")
-            out.write(_render(case, simulate(case), options))
-        print("]}", file=out)
+                _emit(out, ", ")
+            _emit(out, _render(case, simulate(case), options))
+        _emit(out, "]}\n")
         return passed
 
     accepted = 0
     for case in cases:
         result = simulate(case)
         accepted += result.passed
-        print(f"Validité de {case.validity_days} jours", file=out)
-        print(_render(case, result, options), file=out)
-        print(file=out)
-    print(f"Bilan — {accepted}/{len(days)} calendriers acceptés", file=out)
+        _emit(out, f"Validité de {case.validity_days} jours\n")
+        _emit(out, _render(case, result, options) + "\n\n")
+    _emit(out, f"Bilan — {accepted}/{len(days)} calendriers acceptés\n")
     return accepted == len(days)

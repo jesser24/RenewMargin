@@ -182,6 +182,11 @@ class OutputTests(unittest.TestCase):
                 self.assertIn(hint, json.loads(err.getvalue())["error"])
 
     def test_file_output_does_not_require_stdout(self):
+        with redirect_stdout(StringIO()) as unexpected:
+            for invalid in (None, object()):
+                with self.subTest(stream=invalid), self.assertRaises(TypeError):
+                    Report(source=load_scenario(VALID)).write(invalid)
+            self.assertEqual(unexpected.getvalue(), "")
         with redirect_stdout(None):
             self.assertEqual(main([str(VALID), "--output", str(self.file)]), 0)
             sink = StringIO()
@@ -190,6 +195,13 @@ class OutputTests(unittest.TestCase):
         self.assertIn("Émission", self.file.read_text(encoding="utf-8"))
 
     def test_close_failure_overrides_verdict(self):
+        for count in (0, 1, None, False, -1, 99999):
+            with self.subTest(count=count), redirect_stdout(StringIO()) as stream, \
+                    redirect_stderr(StringIO()) as err, patch.object(stream, "write", return_value=count) as write:
+                self.assertEqual(main([str(VALID), "--json"]), 3)
+                self.assertIn("rapport", json.loads(err.getvalue())["error"])
+                write.assert_called_once()
+
         class FullDisk(StringIO):
             def __exit__(self, *exc):
                 super().__exit__(*exc)
