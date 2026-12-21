@@ -173,6 +173,8 @@ Depuis la racine du dépôt, `python3 -I -S tools/check_release.py` exécute les
 
 ## Décrire un scénario
 
+Pour obtenir de l’aide à la saisie, associez le [schéma JSON de RenewMargin](docs/scenario.schema.json) à vos scénarios dans les paramètres de votre éditeur. Gardez les six champs du scénario. Ajouter une clé `$schema` dans le scénario provoque une erreur de champ inconnu.
+
 Copiez [examples/late.json](examples/late.json) sous le nom `mon-scenario.json` à la racine du projet. Conservez les six champs obligatoires. Pour reproduire le calcul, utilisez ces valeurs de départ.
 
 ```json

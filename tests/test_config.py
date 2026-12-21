@@ -57,12 +57,22 @@ class ConfigTests(unittest.TestCase):
                 self.decode(json.dumps({**self.data, key: 0}).encode())
 
     def test_missing(self):
+        reference = Path(__file__).resolve().parents[1] / "docs" / "scenario.schema.json"
+        schema = json.loads(reference.read_bytes())
+        self.assertEqual(schema, scenario_schema())
+        for field in schema["required"]:
+            incomplete = self.data.copy()
+            del incomplete[field]
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "manquant " + field):
+                self.decode(json.dumps(incomplete).encode())
         with self.assertRaisesRegex(ValueError, "manquant"):
             self.decode(b"{}")
 
     def test_unknown(self):
         with self.assertRaisesRegex(ValueError, "inconnu"):
             self.decode(b'{"typo": 0}')
+        with self.assertRaisesRegex(ValueError, "inconnu"):
+            self.decode(json.dumps(self.data | {"$schema": "scenario.schema.json"}).encode())
 
     def test_duplicate(self):
         with self.assertRaisesRegex(ValueError, "répétée"):

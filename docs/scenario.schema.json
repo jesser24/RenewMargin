@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scénario de renouvellement TLS pour RenewMargin",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "validity_days",
+    "first_attempt",
+    "failures",
+    "interval_hours",
+    "deployment_hours",
+    "minimum_hours"
+  ],
+  "properties": {
+    "validity_days": {
+      "description": "Durée de validité en jours.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 999999999999999999
+    },
+    "first_attempt": {
+      "description": "Jour du premier essai depuis J+0 ou deux tiers arrondis au jour supérieur.",
+      "oneOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999999999999999999
+        },
+        {
+          "const": "two_thirds"
+        }
+      ]
+    },
+    "failures": {
+      "description": "Nombre d’échecs avant le premier succès.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999999999999999999
+    },
+    "interval_hours": {
+      "description": "Intervalle entre deux tentatives en heures.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 999999999999999999
+    },
+    "deployment_hours": {
+      "description": "Durée de mise en service après le succès en heures.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999999999999999999
+    },
+    "minimum_hours": {
+      "description": "Marge exigée en heures. Le déploiement doit toujours précéder l’échéance.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 999999999999999999
+    }
+  }
+}
