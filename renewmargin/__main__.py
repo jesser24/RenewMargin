@@ -56,6 +56,18 @@ class _Parser(argparse.ArgumentParser):
         )
         self.json_errors = json_errors
 
+    def print_help(self, file=None):
+        """Check the help stream before argparse exits with a success status."""
+        stream = sys.stdout if file is None else file
+        text = self.format_help()
+        try:
+            if stream is None or stream.write(text) != len(text):
+                raise OSError("incomplete help output")
+            stream.flush()
+        except (OSError, ValueError):
+            _diagnose("Écriture de l’aide impossible", self.json_errors)
+            self.exit(OUTPUT_ERROR)
+
     def fail(self, hint):
         # argparse can send usage to stdout when stderr is unavailable.
         prefix = "" if self.json_errors else self.format_usage() + "Commande invalide — "
@@ -196,6 +208,9 @@ if __name__ == "__main__":
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         status = main()
+    except SystemExit as exc:
+        # argparse handles both help and syntax errors before simulation.
+        status = exc.code
     finally:
         # A failed buffered write may be retried at shutdown, replacing the
         # intended status with 120. Only the standalone process owns stderr.
@@ -208,6 +223,6 @@ if __name__ == "__main__":
     if status == OUTPUT_ERROR and sys.stdout is not None:
         # Avoid a second flush at interpreter shutdown overriding the exit code.
         # Only the standalone command owns the process stream.
-        with suppress(OSError):
+        with suppress(OSError, ValueError):
             sys.stdout.close()
     sys.exit(status)

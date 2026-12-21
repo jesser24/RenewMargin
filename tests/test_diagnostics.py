@@ -122,7 +122,8 @@ class DiagnosticsTests(unittest.TestCase):
         import os
 
         # No reader is present, even when the child starts writing immediately.
-        for args in ((VALID,), ("examples/late.json", "--json"), ("--schema", "--json"),
+        for args in (("--help",), ("-h", "--json"), (VALID,),
+                     ("examples/late.json", "--json"), ("--schema", "--json"),
                      (VALID, "--json", "--also-days", ",".join(map(str, range(100, 301))))):
             with self.subTest(args=args):
                 reader, writer = os.pipe()
@@ -136,7 +137,10 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertEqual(len(run.stderr.splitlines()), 1)
                 message = (json.loads(run.stderr)["error"] if "--json" in args
                            else run.stderr.decode())
-                self.assertIn("schéma" if "--schema" in args else "rapport", message)
+                expected = "schéma" if "--schema" in args else "rapport"
+                if "--help" in args or "-h" in args:
+                    expected = "aide"
+                self.assertIn(expected, message)
                 self.assertNotIn("Traceback", message)
 
     def test_output_failure_preserves_caller_stream_and_redacts_os_details(self):
@@ -184,6 +188,11 @@ class DiagnosticsTests(unittest.TestCase):
             with self.subTest(out=out), redirect_stderr(StringIO()) as err, redirect_stdout(out):
                 self.assertEqual(main([str(ROOT / VALID), "--json"]), 3)
                 self.assertIn("rapport", json.loads(err.getvalue())["error"])
+            with redirect_stderr(StringIO()) as err, redirect_stdout(out), \
+                    self.assertRaises(SystemExit) as exc:
+                main(["--json", "--help"])
+            self.assertEqual(exc.exception.code, 3)
+            self.assertIn("aide", json.loads(err.getvalue())["error"])
 
     def test_syntax_diagnostics_do_not_repeat_user_input(self):
         for token in ("--unknown=synthetic\nextra\x1b[31m", "synthetic-second.json",
