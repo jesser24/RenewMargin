@@ -375,10 +375,19 @@ class ReleaseTests(TestCase):
                             with self.assertRaisesRegex(gate.CheckError, key):
                                 gate.check_failure_summary(count, result(summary.returncode, json.dumps(base)))
                     record[key] = old
+        for delay in (3, 4):
+            args = ["examples/late.json", "--validity-days", "21", "--also-days", "20,22",
+                    "--first-attempt", "13", "--failures", "2", "--interval-hours", "9",
+                    "--deployment-hours", str(delay), "--minimum-hours", "147",
+                    "--summary", "--json", "--compare"]
+            summary = run_command([sys.executable, "-S", "-m", "renewmargin", *args],
+                                  cwd=gate.ROOT, capture_output=True, timeout=10)
+            gate.check_deployment_summary(delay, summary)
+            runs.extend([summary] * 8)
         runs.extend([result(0, (gate.ROOT / "docs/scenario.schema.json").read_bytes())] * 4)
         with patch.object(gate, "EXPECTED", {"late": (1, -24)}), patch.object(
                 gate, "execute", side_effect=runs) as replay:
-            self.assertEqual(gate.check_examples(gate.ROOT), (9, 18))
+            self.assertEqual(gate.check_examples(gate.ROOT), (13, 26))
             for i, count in ((17, "2"), (25, "3")):
                 for call in replay.call_args_list[i:i+8]:
                     self.assertEqual(call.args[0][-7:], ["--failures", count, "--also-days", "90",
@@ -495,7 +504,7 @@ class ReleaseTests(TestCase):
             self.assertEqual(gate.main(), 0)
             self.assertEqual(json.loads(log.getvalue()), {
                 "ok": True, "tests": summary["tests"], "tests_by_module": summary["tests_by_module"],
-                "examples": 8, "comparisons": 37, "repeat_checks": 74,
+                "examples": 8, "comparisons": 41, "repeat_checks": 82,
             })
 
 

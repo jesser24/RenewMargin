@@ -300,6 +300,23 @@ def check_failure_summary(count, run):
                   overrides={"failure_override": (5, count)})
 
 
+def check_deployment_summary(delay, run):
+    """At day 13, two 9 h retries and 3 h of deployment leave 147 h on day 20."""
+    primary, alternative = {
+        3: (ExpectedSummary(3, 3, 147, 20), ExpectedSummary(2, 3, 123, 20)),
+        4: (ExpectedSummary(2, 3, 146, 20), ExpectedSummary(0, 3, 122, 20)),
+    }[delay]
+    check_summary(f"late with {delay} h deployment", run, primary=primary, alternative=alternative,
+                  overrides={
+                      "validity_days_override": (64, 21),
+                      "first_attempt_override": (60, 13),
+                      "failure_override": (5, 2),
+                      "interval_hours_override": (24, 9),
+                      "deployment_hours_override": (0, delay),
+                      "minimum_hours_override": (48, 147),
+                  })
+
+
 class Response(NamedTuple):
     returncode: int
     stdout: bytes
@@ -392,6 +409,15 @@ def check_examples(folder):
                         "--also-days", "90", "--summary", "--json", "--compare"]
                 checked, repeats = compare_inputs(folder, f"late with {count} failures", args,
                                                   partial(check_failure_summary, count))
+                repeat_checks += repeats
+                comparisons += checked
+            for delay in (3, 4):
+                args = [ROOT / "examples/late.json", "--validity-days", "21", "--also-days", "20,22",
+                        "--first-attempt", "13", "--failures", "2", "--interval-hours", "9",
+                        "--deployment-hours", str(delay), "--minimum-hours", "147",
+                        "--summary", "--json", "--compare"]
+                checked, repeats = compare_inputs(folder, f"late with {delay} h deployment", args,
+                                                  partial(check_deployment_summary, delay))
                 repeat_checks += repeats
                 comparisons += checked
     _, repeats = compare_runs(folder, "schema", ["--schema"], check_schema)
