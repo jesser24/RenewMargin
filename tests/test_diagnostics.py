@@ -44,6 +44,12 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertEqual(source.buffer.tell(), 0)
                 self.assertFalse(out.getvalue())
                 self.assertIn(args[0], json.loads(err.getvalue())["error"])
+            with self.subTest(file_args=args), patch("renewmargin.__main__.load_scenario") as read, \
+                    redirect_stderr(StringIO()) as err, redirect_stdout(StringIO()) as out:
+                self.assertEqual(main([VALID, "--json", *args]), 2)
+                read.assert_not_called()
+                self.assertFalse(out.getvalue())
+                self.assertIn(args[0], json.loads(err.getvalue())["error"])
         for missing in (None, StringIO()):
             with self.subTest(stream=missing), patch.object(sys, "stdin", missing), \
                     redirect_stderr(StringIO()) as err:

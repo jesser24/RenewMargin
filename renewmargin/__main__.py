@@ -174,9 +174,9 @@ def main(argv=None) -> int:
         else:
             changes = _simulation_values(args)
             days = _validities(args.also_days)
+            # Reject invalid lists before touching either input source.
+            validate_durations(days)
             if args.stdin:
-                # Reject invalid options before waiting for a pipe to reach EOF.
-                validate_durations(days)
                 stream = getattr(sys.stdin, "buffer", None)
                 if not callable(getattr(stream, "read", None)):
                     raise ValueError("entrée standard indisponible")
