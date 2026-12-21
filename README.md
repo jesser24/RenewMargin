@@ -83,6 +83,21 @@ Pour tester le calendrier corrigé dans une étape CI, exécutez directement la 
 python3 -m renewmargin examples/adjusted.json --json
 ```
 
+### Repérer la marge la plus faible
+
+Pour tester le même incident sur 90, 64 et 45 jours, partez du fichier de 90 jours et ajoutez les deux autres durées. L’option `--summary` affiche une ligne par règle de départ.
+
+```sh
+python3 -m renewmargin examples/control.json --also-days 64,45 --summary --compare
+```
+
+```console
+Fichier | ÉCHEC | Acceptés 1/3 | Marge minimale -480 h pour 45 j
+Deux tiers | OK | Acceptés 3/3 | Marge minimale +240 h pour 45 j
+```
+
+Le calendrier du fichier passe seulement pour 90 jours. La commande renvoie **1**. Retirez `--summary` pour voir chaque chronologie ou ajoutez `--json` pour exploiter le bilan en intégration continue.
+
 ### Trouver la durée de validité minimale
 
 Avec cinq échecs quotidiens, un déploiement immédiat et 48 h de marge exigée, le départ à J+60 demande **67 jours** de validité. La règle des deux tiers demande **21 jours**. Pour vérifier ces limites, utilisez `--plan` et ajoutez avec `--also-days` la durée minimale et une durée inférieure d’un jour.
@@ -110,7 +125,7 @@ Le départ tombe à J+14 dans les deux cas. Le déploiement à J+19 laisse **48 
 | 2 | Erreur de paramètres, de lecture ou de format | Corriger l’entrée avant de relancer |
 | 3 | Échec d’écriture du rapport | Écarter le rapport incomplet, vérifier la destination puis relancer |
 
-Avec `--json`, les codes **0** et **1** produisent un rapport. Lisez `passed` pour le verdict et `margin_hours` pour la marge. Une erreur de saisie produit un objet JSON avec la clé `error` sur la sortie d’erreur. L’option `--output` enregistre le rapport dans un nouveau fichier.
+Avec `--json`, les codes **0** et **1** produisent un rapport. Lisez `passed` pour le verdict, `margin_hours` pour la marge d’un scénario détaillé et `minimum_margin_hours` pour la marge la plus faible avec `--summary`. Une erreur de saisie produit un objet JSON avec la clé `error` sur la sortie d’erreur. L’option `--output` enregistre le rapport dans un nouveau fichier.
 
 ## Choisir la prochaine étape
 

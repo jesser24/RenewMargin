@@ -129,6 +129,22 @@ class ReadmeTests(unittest.TestCase):
         self.assertEqual(relative.splitlines()[-1], "Variation de marge +408 h")
 
     def test_duration_table_and_exit_codes(self):
+        args = ["examples/control.json", "--also-days", "64,45", "--summary", "--compare"]
+        command = "python3 -m renewmargin " + " ".join(args)
+        self.assertIn(command, README)
+        self.assertIn(command + " --json", REPORTS)
+        for flags in ([], ["--json"]):
+            run = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args, *flags],
+                                 cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8")
+            self.assertEqual(run.returncode, 1, run.stderr)
+            self.assertFalse(run.stderr)
+            if flags:
+                report = json.loads(run.stdout)
+                self.assertEqual(report["minimum_margin_hours"], -480)
+                self.assertEqual(report["two_thirds"]["minimum_margin_hours"], 240)
+            else:
+                self.assertIn("```console\n" + run.stdout + "```", README)
+
         for name, days, flag, code in (("control", "64,45", "--compare", 1),
                                        ("adjusted", "90,45", "--json", 0)):
             with self.subTest(case=name):

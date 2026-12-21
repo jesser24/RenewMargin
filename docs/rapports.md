@@ -29,6 +29,16 @@ Le gain peut être négatif. Pour le vérifier, copiez `examples/late.json` dans
 
 Le départ à J+10 laisse **120 h** de marge. Aux deux tiers, le départ à J+14 ne laisse que **24 h**. Le rapport indique donc `gain_hours` à −96 et `two_thirds.plan.shortfall_hours` à 24. Le code de sortie est **0** parce que le calendrier du fichier passe. Vérifiez aussi `two_thirds.passed` avant de retenir l’alternative.
 
+## Lire le bilan de plusieurs durées
+
+```sh
+python3 -m renewmargin examples/control.json --also-days 64,45 --summary --compare --json
+```
+
+Le bilan conserve le même format pour une ou plusieurs durées. Le fichier compte comme première durée. Le champ `accepted` indique combien de durées passent le contrôle sur `total`. Le verdict `passed` vaut `true` si toutes passent. Dans cet exemple, une seule durée sur trois passe. La marge la plus faible (`minimum_margin_hours`) vaut −480 h pour une validité de 45 jours (`worst_validity_days`).
+
+En cas d’égalité, le bilan retient la première durée rencontrée. Avec `--compare`, l’objet `two_thirds` reprend les mêmes champs pour l’autre règle de départ. Seul le verdict du fichier détermine le code de sortie. Le bilan ne contient pas le tableau `results`. Pour demander le plan ou le détail des tentatives, retirez `--summary` avant d’ajouter `--plan` ou `--attempts`.
+
 ## Conserver le rapport de plusieurs durées
 
 Utilisez `--output` pour enregistrer un rapport sans écraser un fichier existant. La commande valide le scénario et toutes les durées avant de créer le fichier. Elle écrit les résultats un par un en UTF-8. Le rapport JSON reste un seul document. Le dossier de destination doit exister.
