@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from typing import NamedTuple
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,6 +50,28 @@ EXPECTED_DEADLINES = {
     "boundary": (1440, 1488),
     "below": (1439, 1488),
     "expiry": (1392, 1488),
+}
+
+
+class Calendar(NamedTuple):
+    """Reference dates in whole days, with an explicit deployment delay in hours."""
+
+    validity: int
+    first: int
+    alternative: int
+    failures: int
+    delay: int
+
+
+# Pin the expected start days instead of calling the simulator's rounding logic.
+CALENDARS = {
+    "control": Calendar(90, 60, 60, 5, 0),
+    "late": Calendar(64, 60, 43, 5, 0),
+    "adjusted": Calendar(64, 43, 43, 5, 0),
+    "short": Calendar(45, 30, 30, 5, 0),
+    "boundary": Calendar(64, 60, 43, 0, 48),
+    "below": Calendar(64, 60, 43, 0, 49),
+    "expiry": Calendar(64, 60, 43, 0, 96),
 }
 
 
@@ -108,6 +131,21 @@ def check_plan(label, report, expected_limits, margin, deadlines):
             raise CheckError(f"{label}: incorrect {field}")
 
 
+def check_fields(label, report, **fields):
+    """Match values and JSON types exactly, including zero versus false."""
+    for key, value in fields.items():
+        if key not in report or type(report[key]) is not type(value) or report[key] != value:
+            raise CheckError(f"{label}: incorrect {key}")
+
+
+def check_timeline(label, report, calendar, start, margin):
+    expiry = calendar.validity * 24
+    # Derive deployment from the independently specified margin of each example.
+    check_fields(label, report, first_hour=start * 24,
+                 success_hour=(start + calendar.failures) * 24,
+                 deployed_hour=expiry - margin, expiry_hour=expiry, late_hours=max(0, -margin))
+
+
 def check_response(name, run, as_json):
     status, margin = EXPECTED[name]
     if run.returncode != status:
@@ -151,6 +189,9 @@ def check_response(name, run, as_json):
         deadlines = EXPECTED_DEADLINES[name]
         check_plan(name, data, limits, margin, deadlines)
         check_plan(f"{name} two-thirds", other, other_limits, other_margin, deadlines)
+        calendar = CALENDARS[name]
+        check_timeline(name, data, calendar, calendar.first, margin)
+        check_timeline(f"{name} two-thirds", other, calendar, calendar.alternative, other_margin)
 
 
 def check_examples(folder):

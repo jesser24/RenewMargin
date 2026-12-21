@@ -5,7 +5,7 @@ from io import StringIO
 import json
 import os
 from pathlib import Path
-from subprocess import CompletedProcess, TimeoutExpired
+from subprocess import CompletedProcess, TimeoutExpired, run as run_command
 import sys
 import tempfile
 from unittest import TestCase
@@ -18,19 +18,11 @@ def result(code, out=b"", err=b""):
     return CompletedProcess([], code, stdout=out, stderr=err)
 
 
-def detailed_result(code, margin, other, limits, other_limits, deadlines=(1488, 1488), **changes):
-    interval, minimum = limits
-    other_interval, other_minimum = other_limits
-    fields = dict(passed=code == 0, margin_hours=margin, gain_hours=other - margin,
-                  two_thirds=dict(passed=True, margin_hours=other,
-                                  plan=dict(max_interval_hours=other_interval, shortfall_hours=0,
-                                            min_validity_days=other_minimum)),
-                  plan=dict(max_interval_hours=interval, shortfall_hours=max(0, 48 - margin),
-                            min_validity_days=minimum))
-    for report in (fields, fields["two_thirds"]):
-        report["plan"].update(latest_success_hour=deadlines[0], latest_deployment_hour=deadlines[1])
-    fields.update(changes)
-    return result(code, json.dumps(fields).encode())
+def example(name, *, detailed=True):
+    """Capture a complete CLI report before mutating individual fields."""
+    flags = ["--json", "--compare", "--plan", "--attempts"] if detailed else []
+    return run_command([sys.executable, "-S", "-m", "renewmargin", f"examples/{name}.json", *flags],
+                       cwd=gate.ROOT, capture_output=True, timeout=10)
 
 
 def suite_counts(**changes):
@@ -70,17 +62,19 @@ class ReleaseTests(TestCase):
         self.assertNotIn("PYTHONVERBOSE", env)
 
     def test_accepts_expected_negative_scenario(self):
-        valid = detailed_result(1, -24, 384, (9, 67), (91, 21))
+        valid = example("late")
         gate.check_response("late", valid, True)
-        for field in ("latest_success_hour", "latest_deployment_hour"):
+        for field in ("latest_success_hour", "latest_deployment_hour", "first_hour",
+                      "success_hour", "deployed_hour", "expiry_hour", "late_hours"):
             for alternative in (False, True):
-                for value in (1487, 1488.0, False, None, "missing"):
+                for value in (-1, 0.0, False, None, "missing"):
                     data = json.loads(valid.stdout)
-                    plan = (data["two_thirds"] if alternative else data)["plan"]
+                    report = data["two_thirds"] if alternative else data
+                    target = report["plan"] if field.startswith("latest_") else report
                     if value == "missing":
-                        del plan[field]
+                        del target[field]
                     else:
-                        plan[field] = value
+                        target[field] = float(target[field]) if type(value) is float else value
                     with self.subTest(field=field, alternative=alternative, value=value):
                         with self.assertRaisesRegex(gate.CheckError, field):
                             gate.check_response("late", result(1, json.dumps(data)), True)
@@ -92,16 +86,18 @@ class ReleaseTests(TestCase):
                        {"two_thirds": {"passed": False, "margin_hours": 384}},
                        {"two_thirds": {"passed": True, "margin_hours": 385}}):
             with self.subTest(change=change), self.assertRaisesRegex(gate.CheckError, "comparison"):
-                run = detailed_result(1, -24, 384, (9, 67), (91, 21), **change)
+                run = result(1, json.dumps(json.loads(valid.stdout) | change))
                 gate.check_response("late", run, True)
         for interval in (None, 0, 9.0, 10):
             with self.subTest(interval=interval), self.assertRaisesRegex(gate.CheckError, "interval"):
-                run = detailed_result(1, -24, 384, (interval, 67), (91, 21))
-                gate.check_response("late", run, True)
+                data = json.loads(valid.stdout)
+                data["plan"]["max_interval_hours"] = interval
+                gate.check_response("late", result(1, json.dumps(data)), True)
         for value in (66, 67.0, None):
             with self.subTest(days=value), self.assertRaisesRegex(gate.CheckError, "minimum"):
-                run = detailed_result(1, -24, 384, (9, value), (91, 21))
-                gate.check_response("late", run, True)
+                data = json.loads(valid.stdout)
+                data["plan"]["min_validity_days"] = value
+                gate.check_response("late", result(1, json.dumps(data)), True)
         for field, value in (("max_interval_hours", 9), ("shortfall_hours", 72),
                              ("shortfall_hours", False), ("min_validity_days", 67)):
             data = json.loads(valid.stdout)
@@ -146,15 +142,17 @@ class ReleaseTests(TestCase):
             output = json.dumps({"passed": False, "margin_hours": value})
             with self.subTest(value=value), self.assertRaises(gate.CheckError):
                 gate.check_response("expiry", result(1, output), True)
-        fixture = (1, 0, 408, (None, 66), (None, 18), (1392, 1488))
-        gate.check_response("expiry", detailed_result(*fixture), True)
+        fixture = example("expiry")
+        gate.check_response("expiry", fixture, True)
         for plan in (None, {}, {"max_interval_hours": 0}):
             with self.subTest(plan=plan), self.assertRaisesRegex(gate.CheckError, "interval"):
-                gate.check_response("expiry", detailed_result(*fixture, plan=plan), True)
+                data = json.loads(fixture.stdout) | {"plan": plan}
+                gate.check_response("expiry", result(1, json.dumps(data)), True)
 
     def test_acceptance_files_are_present(self):
         self.assertEqual(set(gate.EXPECTED_DETAILS), set(gate.EXPECTED) - {"invalid"})
         self.assertEqual(set(gate.EXPECTED_DEADLINES), set(gate.EXPECTED_DETAILS))
+        self.assertEqual(set(gate.CALENDARS), set(gate.EXPECTED_DETAILS))
         # Local copies alongside these fixtures must not affect the suite.
         for name in gate.EXPECTED:
             with self.subTest(name=name):
@@ -190,7 +188,7 @@ class ReleaseTests(TestCase):
 
     def test_replays_same_commands_from_same_directories(self):
         text = result(0, b"OK | Marge +600 h | Seuil 48 h\n")
-        data = detailed_result(0, 600, 600, (134, 67), (134, 21), (2112, 2112))
+        data = example("control")
         with tempfile.TemporaryDirectory() as temp, patch.object(
                 gate, "EXPECTED", {"control": (0, 600)}
         ), patch.object(gate, "execute", side_effect=[result(0)] + [text] * 4 + [data] * 4) as run:
