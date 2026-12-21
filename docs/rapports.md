@@ -120,9 +120,15 @@ Le rapport conserve les deux valeurs dans `"minimum_hours_override": {"original"
 
 ### Quand la comparaison donne une marge plus faible
 
-Le gain peut être négatif. Pour le vérifier, copiez `examples/late.json` dans `mon-scenario.json`, puis fixez `validity_days` à 20 et `first_attempt` à 10. Lancez `python3 -m renewmargin mon-scenario.json --compare --plan --json`.
+Le gain peut être négatif. Testez une validité de 20 jours et un premier essai à J+10 sans modifier le fichier.
 
-Le départ à J+10 laisse **120 h** de marge. Aux deux tiers, le départ à J+14 ne laisse que **24 h**. Le rapport indique donc `gain_hours` à −96 et `two_thirds.plan.shortfall_hours` à 24. Le code de sortie est **0** parce que le calendrier du fichier passe. Vérifiez aussi `two_thirds.passed` avant de retenir l’alternative.
+```sh
+python3 -m renewmargin examples/late.json --validity-days 20 --first-attempt 10 --compare --plan --json
+```
+
+Le départ à J+10 laisse **120 h** de marge. Aux deux tiers, le départ à J+14 ne laisse que **24 h**. Le rapport indique donc `gain_hours` à −96 et `two_thirds.plan.shortfall_hours` à 24. Le code de sortie est **0** parce que le calendrier simulé à J+10 passe. Vérifiez aussi `two_thirds.passed` avant de retenir l’alternative.
+
+L’objet `"validity_days_override": {"original": 64, "simulated": 20}` indique la substitution. Si vous ajoutez des durées avec `--also-days`, seul le premier élément de `results` porte cette mention. Avec `--summary`, elle figure à la racine du bilan. Le fichier doit contenir une durée valide dans tous les cas.
 
 ## Lire le bilan de plusieurs durées
 
@@ -130,7 +136,7 @@ Le départ à J+10 laisse **120 h** de marge. Aux deux tiers, le départ à J+14
 python3 -m renewmargin examples/control.json --also-days 64,45 --summary --compare --json
 ```
 
-Le bilan conserve le même format pour une ou plusieurs durées. Le fichier compte comme première durée. Le champ `accepted` indique combien de durées passent le contrôle sur `total`. Le verdict `passed` vaut `true` si toutes passent. Dans cet exemple, une seule durée sur trois passe. La marge la plus faible (`minimum_margin_hours`) vaut −480 h pour une validité de 45 jours (`worst_validity_days`).
+Le bilan conserve le même format pour une ou plusieurs durées. Ici, le fichier fournit la première durée. Le champ `accepted` indique combien de durées passent le contrôle sur `total`. Le verdict `passed` vaut `true` si toutes passent. Dans cet exemple, une seule durée sur trois passe. La marge la plus faible (`minimum_margin_hours`) vaut −480 h pour une validité de 45 jours (`worst_validity_days`).
 
 En cas d’égalité, le bilan retient la première durée rencontrée. Avec `--compare`, l’objet `two_thirds` reprend les mêmes compteurs pour l’autre règle de départ. La règle de départ et le nombre d’échecs retenus pour la simulation déterminent le code de sortie. Le bilan ne contient pas le tableau `results`. Pour demander le plan ou le détail des tentatives, retirez `--summary` avant d’ajouter `--plan` ou `--attempts`.
 

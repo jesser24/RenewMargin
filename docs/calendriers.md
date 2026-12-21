@@ -100,10 +100,10 @@ La commande renvoie **1** car seul le calendrier de 90 jours passe à J+60. Pour
 python3 -m renewmargin examples/adjusted.json --also-days 90,45 --json
 ```
 
-Cette commande renvoie **0**. Avec `--also-days`, le JSON contient un booléen global `passed` et un tableau `results`. Le premier résultat correspond toujours au fichier, suivi des durées supplémentaires dans l’ordre saisi. Chaque entrée reprend le format habituel, y compris les résultats de `--compare` ou de `--plan` si demandés. Seuls les verdicts de la règle de départ du fichier déterminent le code de sortie.
+Cette commande renvoie **0**. Avec `--also-days`, le JSON contient un booléen global `passed` et un tableau `results`. La première durée vient du fichier sauf si vous la remplacez avec `--validity-days`. Les autres durées suivent dans l’ordre saisi. Chaque entrée reprend le format habituel, y compris les résultats de `--compare` ou de `--plan` si demandés. Seuls les verdicts du calendrier principal déterminent le code de sortie.
 
-Utilisez des entiers strictement positifs de 18 chiffres au plus, séparés par des virgules sans espaces. Les options répétées se cumulent. Une durée répétée, y compris celle du fichier, ou une liste invalide produit le code **2** sans rapport partiel.
+Utilisez des entiers strictement positifs de 18 chiffres au plus. Indiquez `--validity-days` une seule fois. Vous pouvez répéter `--also-days` ou séparer ses valeurs par des virgules sans espaces. Si une durée apparaît deux fois dans les durées testées, la commande renvoie **2** sans rapport partiel.
 
-Le message indique la position de la durée à corriger. Le décompte commence à 1 et continue d’une option à l’autre, sans inclure la durée du fichier. Pour `control.json` avec `--also-days 64,45 --also-days 30,064`, la position 4 répète les 64 jours de la position 1. Retirez `,064` pour poursuivre avec les trois durées distinctes.
+Le message indique la position de la durée à corriger. Le décompte commence à 1 et continue d’une option `--also-days` à l’autre, sans inclure la première durée testée. Pour `control.json` avec `--also-days 64,45 --also-days 30,064`, la position 4 répète les 64 jours de la position 1. Retirez `,064` pour poursuivre avec les trois durées distinctes.
 
 Pour conserver ces résultats, consultez le [guide des rapports](rapports.md).

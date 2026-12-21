@@ -126,6 +126,17 @@ Deux tiers | OK | Acceptés 3/3 | Marge minimale +240 h pour 45 j
 
 Le calendrier du fichier passe seulement pour 90 jours. La commande renvoie **1**. Retirez `--summary` pour voir chaque chronologie ou ajoutez `--json` pour exploiter le bilan en intégration continue.
 
+### Tester une seule autre durée
+
+Avec `--validity-days`, vous remplacez la durée du fichier pour cette simulation. Avec `--also-days`, vous ajoutez des durées au contrôle. Le choix change le code de sortie.
+
+```sh
+python3 -m renewmargin examples/late.json --validity-days 67 --summary
+python3 -m renewmargin examples/late.json --validity-days 67 --also-days 64 --summary
+```
+
+La première commande teste uniquement 67 jours. La marge de **+48 h** suffit et le code vaut **0**. La seconde réintègre les 64 jours du fichier. La marge minimale tombe à **−24 h** et le code vaut **1**. Le fichier reste inchangé. Pour vérifier le calendrier réellement déclaré, relancez sans options de simulation.
+
 ### Trouver la durée de validité minimale
 
 Avec cinq échecs quotidiens, un déploiement immédiat et 48 h de marge exigée, le départ à J+60 demande **67 jours** de validité. La règle des deux tiers demande **21 jours**. Pour vérifier ces limites, utilisez `--plan` et ajoutez avec `--also-days` la durée minimale et une durée inférieure d’un jour.
@@ -288,7 +299,7 @@ print(passed, data["minimum_margin_hours"], data["two_thirds"]["minimum_margin_h
 
 Le résultat est `False 24 432`. Avec un départ à J+60, la plus petite marge atteint seulement 24 h sur les 48 h exigées. Le départ aux deux tiers laisse au minimum 432 h. Seul le calendrier initial détermine le booléen renvoyé par `write`.
 
-Le scénario conserve ses cinq échecs. Le champ `failure_override` du rapport distingue les cinq échecs du fichier des trois échecs simulés. Passez les durées supplémentaires dans un tuple sans répéter la durée du fichier. La limite de 18 chiffres s’applique aussi aux entrées fournies depuis Python. Les calculs gardent leur précision entière.
+Le scénario conserve ses cinq échecs. Le champ `failure_override` du rapport distingue les cinq échecs du fichier des trois échecs simulés. Passez les durées supplémentaires dans un tuple sans répéter la première durée testée. Par exemple, `Report(source=source, validity_days=67, also_days=(64,))` teste 67 puis 64 jours. La limite de 18 chiffres s’applique aussi aux entrées fournies depuis Python. Les calculs gardent leur précision entière.
 
 Pour enregistrer ce bilan, suivez [l’exemple d’écriture dans un fichier](docs/rapports.md#enregistrer-le-bilan-depuis-python). Un verdict `False` indique une marge insuffisante. Si le flux ne reçoit qu’une partie du rapport, `write` lève une exception `OSError`.
 

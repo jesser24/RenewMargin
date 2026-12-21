@@ -117,6 +117,7 @@ class ReadmeTests(unittest.TestCase):
     def test_json_guide_matches_each_documented_field(self):
         self.check_timing_examples()
         self.check_threshold_examples()
+        self.check_validity_examples()
         self.check_start_examples()
         self.check_delivery_summary_table()
         self.check_python_summary()
@@ -332,6 +333,25 @@ class ReadmeTests(unittest.TestCase):
                 self.assertEqual(data["plan"]["max_deployment_hours"], 3)
                 for key in ("interval_hours_override", "deployment_hours_override"):
                     self.assertIn(f'"{key}": ' + json.dumps(data[key]), REPORTS)
+
+    def check_validity_examples(self):
+        prefix = ["examples/late.json", "--validity-days"]
+        for extra, code, margin in (([], 0, "+48"), (["--also-days", "64"], 1, "-24")):
+            args = [*prefix, "67", *extra, "--summary"]
+            self.assertIn("python3 -m renewmargin " + " ".join(args), README)
+            run = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args],
+                                 cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8")
+            self.assertEqual(run.returncode, code, run.stderr)
+            self.assertIn("Validité simulée — 67 j | Validité initiale — 64 j", run.stdout)
+            self.assertIn(f"Marge minimale {margin} h", run.stdout)
+        args = [*prefix, "20", "--first-attempt", "10", "--compare", "--plan", "--json"]
+        self.assertIn("python3 -m renewmargin " + " ".join(args), REPORTS)
+        run = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args],
+                             cwd=ROOT, timeout=10, capture_output=True, check=True)
+        data = json.loads(run.stdout)
+        self.assertEqual(data["gain_hours"], -96)
+        self.assertEqual(data["two_thirds"]["plan"]["shortfall_hours"], 24)
+        self.assertIn('"validity_days_override": ' + json.dumps(data["validity_days_override"]), REPORTS)
 
     def check_threshold_examples(self):
         examples = (
