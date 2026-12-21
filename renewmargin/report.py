@@ -6,14 +6,26 @@ from typing import TextIO
 
 from .config import MAX_DIGITS, scenario_schema
 from .model import (
-    Plan, Result, Scenario, Summary, attempts, minimum_validity_days, plan, simulate, summarize,
+    Plan, Result, Scenario, Summary, attempts, minimum_input, minimum_validity_days,
+    plan, simulate, summarize,
 )
 
 _INPUT_LIMIT = 10**MAX_DIGITS
 _OVERRIDE_KEYS = {
     "failures": "failure_override",
     "first_attempt": "first_attempt_override",
+    "interval_hours": "interval_hours_override",
+    "deployment_hours": "deployment_hours_override",
 }
+
+
+def validate_hours(interval_hours: int | None, deployment_hours: int | None) -> None:
+    """Validate timing changes even before a piped scenario is available."""
+    for name, value in (("interval_hours", interval_hours), ("deployment_hours", deployment_hours)):
+        lower = minimum_input(name)
+        if value is not None and (type(value) is not int or not lower <= value < _INPUT_LIMIT):
+            option = "--" + name.replace("_", "-")
+            raise ValueError(f"{option} exige un entier >= {lower} de {MAX_DIGITS} chiffres au maximum")
 
 
 def validate_durations(days: tuple[int, ...], original: int | None = None) -> None:
@@ -40,6 +52,8 @@ class Report:
     also_days: tuple[int, ...] = ()
     failures: int | None = None
     first_attempt: int | str | None = None
+    interval_hours: int | None = None
+    deployment_hours: int | None = None
     json: bool = False
     compare: bool = False
     attempts: bool = False
@@ -72,6 +86,7 @@ class Report:
             or (type(start) is str and start == "two_thirds")
         ):
             raise ValueError("règle de première tentative invalide")
+        validate_hours(self.interval_hours, self.deployment_hours)
         validate_durations(self.also_days, self.source.validity_days)
 
     @property
@@ -257,6 +272,12 @@ def _write_reports(base: Scenario, days: tuple[int, ...], options: Report, out: 
     if options.failures is not None and not options.json:
         _emit(out, f"Échecs simulés — {base.failures} | Valeur du fichier — "
                    f"{options.source.failures}\n")
+    if options.interval_hours is not None and not options.json:
+        _emit(out, f"Intervalle simulé — {base.interval_hours} h | Intervalle initial — "
+                   f"{options.source.interval_hours} h\n")
+    if options.deployment_hours is not None and not options.json:
+        _emit(out, f"Déploiement simulé — {base.deployment_hours} h | Durée initiale — "
+                   f"{options.source.deployment_hours} h\n")
     if options.summary:
         return _write_summary(base, days, options, out)
     if len(days) == 1:

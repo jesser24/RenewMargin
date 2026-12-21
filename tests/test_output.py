@@ -40,6 +40,7 @@ class OutputTests(unittest.TestCase):
     def test_file_matches_stdout_for_each_format_and_verdict(self):
         self.check_combined_overrides()
         self.check_start_overrides()
+        self.check_timing_overrides()
         for scenario, code in ((VALID, 0), (LATE, 1)):
             for mode in ([], ["--json"]):
                 for durations in ([], ["--also-days", "90,45"]):
@@ -59,6 +60,28 @@ class OutputTests(unittest.TestCase):
                             self.assertIs(report.write(sink), code == 0)
                             expected = baseline.stdout.decode("utf-8").replace("\r\n", "\n")
                             self.assertEqual(sink.getvalue(), expected)
+
+    def check_timing_overrides(self):
+        source = load_scenario(LATE)
+        for interval, delay, margin in ((9, 0, 51), (9, 3, 48), (9, 4, 47), (10, 0, 46)):
+            with self.subTest(interval=interval, delay=delay):
+                out = StringIO()
+                report = Report(source=source, interval_hours=interval, deployment_hours=delay,
+                                json=True, compare=True, plan=True, attempts=True)
+                self.assertIs(report.write(out), margin >= 48)
+                row = json.loads(out.getvalue())
+                self.assertEqual(row["margin_hours"], margin)
+                self.assertEqual(row["two_thirds"]["margin_hours"], margin + 408)
+                self.assertEqual(row["plan"]["max_deployment_hours"], 3 if interval == 9 else None)
+                self.assertEqual(row["attempts"][1]["hour"], 1440 + interval)
+                self.assertEqual(row["interval_hours_override"], {"original": 24, "simulated": interval})
+                self.assertEqual(row["deployment_hours_override"], {"original": 0, "simulated": delay})
+        for key in ("interval_hours", "deployment_hours"):
+            for value in (True, False, -1, 1.0, "1", 10**18):
+                with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                    Report(source=source, **{key: value})
+        with self.assertRaisesRegex(ValueError, "--interval-hours"):
+            Report(source=source, interval_hours=0)
 
     def check_start_overrides(self):
         source = load_scenario(LATE)
