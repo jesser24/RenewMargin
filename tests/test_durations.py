@@ -54,6 +54,16 @@ class DurationTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertEqual([row["passed"] for row in result["results"]], [False, True])
 
+        # Cross-check the aggregate verdict against individual simulations.
+        for name, days in (("control", "66,67"), ("adjusted", "23,20,21"),
+                           ("below", "63,65"), ("expiry", "66,67"), ("short", "22,21")):
+            with self.subTest(name=name):
+                run = run_case(name, days, "--json", "--compare")
+                report = json.loads(run.stdout)
+                passed = all(row["passed"] for row in report["results"])
+                self.assertIs(report["passed"], passed)
+                self.assertEqual(run.returncode, 0 if passed else 1)
+
     def test_fraction_recomputed_for_each_lifetime(self):
         # Rounding leaves the same number of whole days for each of these.
         for days in ((23, 21, 22), (22, 23, 21), (21,)):

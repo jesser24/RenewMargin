@@ -124,11 +124,11 @@ def _summary_line(label: str, stats: Summary) -> str:
             f"pour {stats.worst_validity_days} j")
 
 
-def _write_summary(cases: list[Scenario], options: argparse.Namespace, out: TextIO) -> bool:
-    original = summarize(cases)
+def _write_summary(base: Scenario, days: list[int], options: argparse.Namespace, out: TextIO) -> bool:
+    original = summarize(replace(base, validity_days=d) for d in days)
     other = None
     if options.compare:
-        other = summarize(replace(case, first_attempt="two_thirds") for case in cases)
+        other = summarize(replace(base, validity_days=d, first_attempt="two_thirds") for d in days)
     if options.json:
         report = asdict(original)
         if other is not None:
@@ -141,16 +141,19 @@ def _write_summary(cases: list[Scenario], options: argparse.Namespace, out: Text
     return original.passed
 
 
-def _write_reports(cases: list[Scenario], options: argparse.Namespace, out: TextIO) -> bool:
+def _write_reports(base: Scenario, days: list[int], options: argparse.Namespace, out: TextIO) -> bool:
     if options.summary:
-        return _write_summary(cases, options, out)
-    # Validate all inputs before this point. The sorted JSON envelope puts the
-    # verdict first, so compute it cheaply without retaining rendered reports.
-    accepted = sum(simulate(case).passed for case in cases)
-    passed = accepted == len(cases)
-    if len(cases) == 1:
-        print(_render(cases[0], options), file=out)
-    elif options.json:
+        return _write_summary(base, days, options, out)
+    if len(days) == 1:
+        print(_render(base, options), file=out)
+        return simulate(base).passed
+    # Only the lifetime changes, so the minimum is common to all cases.
+    # Compute the leading JSON verdict without materializing every scenario.
+    minimum = plan(base).min_validity_days
+    accepted = sum(d >= minimum for d in days)
+    passed = accepted == len(days)
+    cases = (replace(base, validity_days=d) for d in days)
+    if options.json:
         out.write('{"passed": ' + json.dumps(passed) + ', "results": [')
         for index, case in enumerate(cases):
             if index:
@@ -162,16 +165,15 @@ def _write_reports(cases: list[Scenario], options: argparse.Namespace, out: Text
             print(f"Validité de {case.validity_days} jours", file=out)
             print(_render(case, options), file=out)
             print(file=out)
-        print(f"Bilan — {accepted}/{len(cases)} calendriers acceptés", file=out)
+        print(f"Bilan — {accepted}/{len(days)} calendriers acceptés", file=out)
     return passed
 
 
-def _scenarios(base: Scenario, extra: list[str] | None) -> list[Scenario]:
-    """Always include the declared validity, even if it fails the check."""
-    cases = [base]
+def _validities(base: Scenario, extra: list[str] | None) -> list[int]:
+    """Validate all durations before opening the output, preserving input order."""
     if extra is None:
-        return cases
-    seen = set()
+        return [base.validity_days]
+    seen = {base.validity_days: None}
     tokens = (token for group in extra for token in group.split(","))
     for position, token in enumerate(tokens, start=1):
         location = f"--also-days, position {position}"
@@ -188,9 +190,8 @@ def _scenarios(base: Scenario, extra: list[str] | None) -> list[Scenario]:
             raise ValueError(f"{location} — durée déjà indiquée dans le fichier")
         if days in seen:
             raise ValueError(f"{location} — durée répétée dans la liste")
-        cases.append(replace(base, validity_days=days))
-        seen.add(days)
-    return cases
+        seen[days] = None
+    return list(seen)
 
 
 class _Parser(argparse.ArgumentParser):
@@ -255,7 +256,8 @@ def main(argv=None) -> int:
                         help="enregistrer le rapport UTF-8 dans un nouveau fichier")
     args = parser.parse_command(argv)
     try:
-        cases = _scenarios(load_scenario(args.scenario), args.also_days)
+        base = load_scenario(args.scenario)
+        days = _validities(base, args.also_days)
     except (ValueError, OSError) as exc:
         error = str(exc)
         print(json.dumps({"error": error}) if args.json else f"Entrée invalide — {error}",
@@ -266,11 +268,11 @@ def main(argv=None) -> int:
         if args.output:
             # Exclusive creation after all validation. Never check existence then truncate.
             with open(args.output[0], "x", encoding="utf-8") as out:
-                passed = _write_reports(cases, args, out)
+                passed = _write_reports(base, days, args, out)
         else:
             if sys.stdout is None or getattr(sys.stdout, "closed", False):
                 raise OSError(errno.EBADF, "stdout unavailable")
-            passed = _write_reports(cases, args, sys.stdout)
+            passed = _write_reports(base, days, args, sys.stdout)
             # A buffered stream can accept every write and fail only at flush.
             sys.stdout.flush()
     except OSError as exc:
