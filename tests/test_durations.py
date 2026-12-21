@@ -6,6 +6,8 @@ import sys
 import unittest
 from pathlib import Path
 
+from renewmargin.model import Scenario, Summary, summarize
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,6 +22,10 @@ def run_case(name, days, *options):
 
 class DurationTests(unittest.TestCase):
     def test_control_cannot_mask_regression(self):
+        cases = (Scenario(d, 60, 5, 24, 0, 48) for d in (90, 45, 64))
+        self.assertEqual(summarize(cases), Summary(3, 1, False, -480, 45))
+        with self.assertRaises(ValueError):
+            summarize(iter(()))
         run = run_case("control", "64,45", "--json", "--compare", "--plan")
         self.assertEqual(run.returncode, 1, run.stderr)
         self.assertEqual(run.stderr, "")
@@ -41,6 +47,11 @@ class DurationTests(unittest.TestCase):
         self.assertEqual([row["passed"] for row in result["results"]], [False, True])
 
     def test_fraction_recomputed_for_each_lifetime(self):
+        # Rounding leaves the same number of whole days for each of these.
+        for days in ((23, 21, 22), (22, 23, 21), (21,)):
+            with self.subTest(days=days):
+                cases = (Scenario(d, "two_thirds", 5, 24, 0, 48) for d in days)
+                self.assertEqual(summarize(cases), Summary(len(days), len(days), True, 48, days[0]))
         run = run_case("adjusted", "45,90", "--json")
         self.assertEqual(run.returncode, 0)
         result = json.loads(run.stdout)

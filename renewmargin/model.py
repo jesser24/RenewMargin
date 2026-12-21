@@ -1,5 +1,6 @@
 """Elapsed hours from issuance in UTC. No system clock or network."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 
@@ -54,6 +55,30 @@ def simulate(case: Scenario) -> Result:
     margin = expiry - deployed
     return Result(first, success, deployed, expiry, margin, max(0, -margin),
                   margin >= case.required_hours)
+
+
+@dataclass(frozen=True)
+class Summary:
+    total: int
+    accepted: int
+    passed: bool
+    minimum_margin_hours: int
+    worst_validity_days: int
+
+
+def summarize(cases: Iterable[Scenario]) -> Summary:
+    """Keep the first lifetime with the lowest margin, including ties."""
+    accepted = 0
+    minimum = None
+    for total, case in enumerate(cases, start=1):
+        result = simulate(case)
+        accepted += result.passed
+        if minimum is None or result.margin_hours < minimum:
+            minimum = result.margin_hours
+            worst = case.validity_days
+    if minimum is None:
+        raise ValueError("au moins un scénario est nécessaire")
+    return Summary(total, accepted, accepted == total, minimum, worst)
 
 
 @dataclass(frozen=True)
