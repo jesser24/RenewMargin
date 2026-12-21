@@ -91,6 +91,9 @@ def read_report(raw, label):
         raise CheckError(f"{label}: non-standard JSON number")
 
     try:
+        # json.loads(bytes) would also accept UTF-16 and UTF-32 reports.
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8")
         return json.loads(raw, object_pairs_hook=unique, parse_constant=invalid_number)
     except (ValueError, RecursionError):
         raise CheckError(f"{label}: invalid JSON") from None
@@ -142,6 +145,21 @@ def check_fields(label, report, **fields):
     for key, value in fields.items():
         if key not in report or type(report[key]) is not type(value) or report[key] != value:
             raise CheckError(f"{label}: incorrect {key}")
+
+
+def check_report_keys(name, report, *, primary):
+    """Reject undeclared output such as an override in a baseline simulation."""
+    expected = {"first_hour", "success_hour", "deployed_hour", "expiry_hour", "late_hours",
+                "passed", "margin_hours", "plan", "attempts", "omitted_attempts"}
+    if primary:
+        expected.update(("scenario", "gain_hours", "two_thirds"))
+    if set(report) != expected:
+        raise CheckError(f"{name}: unexpected report field")
+    # All required fields and types were already checked. Avoid printing unknown keys.
+    if len(report["plan"]) != 8:
+        raise CheckError(f"{name}: unexpected plan field")
+    if any(len(row) != 5 for row in report["attempts"]):
+        raise CheckError(f"{name}: unexpected attempt field")
 
 
 def check_scenario(name, report, calendar):
@@ -235,6 +253,8 @@ def check_response(name, run, as_json):
         check_scenario(name, data, calendar)
         check_timeline(name, data, calendar, calendar.first, margin)
         check_timeline(f"{name} two-thirds", other, calendar, calendar.alternative, other_margin)
+        check_report_keys(name, data, primary=True)
+        check_report_keys(f"{name} two-thirds", other, primary=False)
 
 
 def check_examples(folder):

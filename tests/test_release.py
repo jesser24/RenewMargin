@@ -162,6 +162,20 @@ class ReleaseTests(TestCase):
                 gate.check_response("invalid", result(2, err=message), False)
 
     def test_rejects_bad_verdict_margin_and_stream(self):
+        baseline = example("late").stdout.decode("utf-8")
+        for encoding in ("utf-16", "utf-32", "utf-8-sig"):
+            with self.subTest(encoding=encoding), self.assertRaisesRegex(gate.CheckError, "JSON"):
+                gate.check_response("late", result(1, baseline.encode(encoding)), True)
+        for alternative in (False, True):
+            for kind in ("report", "plan", "attempt"):
+                data = json.loads(baseline)
+                report = data["two_thirds"] if alternative else data
+                target = {"report": report, "plan": report["plan"], "attempt": report["attempts"][0]}
+                target[kind]["failure_override"] = {"original": 5, "simulated": 3}
+                with self.subTest(kind=kind, alternative=alternative):
+                    with self.assertRaisesRegex(gate.CheckError, f"unexpected {kind}") as error:
+                        gate.check_response("late", result(1, json.dumps(data)), True)
+                    self.assertNotIn("failure_override", str(error.exception))
         for run in (result(0, b"{}"), result(1, b'{"passed":true,"margin_hours":-24}'),
                     result(1, b'{"passed":false,"margin_hours":24}'),
                     result(1, b"{}", b"warning"), result(1), result(1, b"[]")):
