@@ -34,7 +34,7 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertFalse(out.getvalue())
 
         for args in (["--also-days", "0"], ["--also-days", "45,045"],
-                     ["--also-days", "7,"], ["--failures", "1.5"]):
+                     ["--also-days", "7,"], ["--failures", "1.5"], ["--first-attempt", "2/3"]):
             with self.subTest(args=args), TextIOWrapper(BytesIO(b"unread")) as source, \
                     patch.object(sys, "stdin", source), redirect_stderr(StringIO()) as err, \
                     redirect_stdout(StringIO()) as out:
@@ -227,6 +227,7 @@ class DiagnosticsTests(unittest.TestCase):
             (["--schema=yes"], "--schema"),
             (["--schema", "--summary"], "--schema"),
             (["--schema", "--failures", "0"], "--schema"),
+            (["--schema", "--first-attempt", "0"], "--schema"),
             (["--schema", "--also-days", "45"], "--schema"),
             (["--schema", "--plan"], "--schema"),
             (["--schema", "--attempts"], "--schema"),
@@ -234,6 +235,12 @@ class DiagnosticsTests(unittest.TestCase):
             ([], "fichier"),
             ([VALID, "--also-days"], "--also-days"),
             ([VALID, "--failures"], "--failures"),
+            ([VALID, "--first-attempt"], "--first-attempt"),
+            ([VALID, "--first-attempt", "57", "--first-attempt=58"], "--first-attempt"),
+            ([VALID, "--first-attempt", "-1"], "--first-attempt"),
+            ([VALID, "--first-attempt="], "--first-attempt"),
+            ([VALID, "--first-attempt", "9" * 19], "18 chiffres"),
+            ([VALID, "--first-attempt", "２"], "--first-attempt"),
             ([VALID, "--failures", "2", "--failures=0"], "--failures"),
             ([VALID, "--failures", "-1"], "--failures"),
             ([VALID, "--failures="], "--failures"),

@@ -246,6 +246,19 @@ runpy.run_module("renewmargin", run_name="__main__")
 
     def test_attempts_are_opt_in_and_keep_the_original_verdict(self):
         baseline = (ROOT / "examples/late.json").read_bytes()
+        for start, day, margin, status in ((0, 0, 1416, 0), (57, 57, 48, 0),
+                                          (58, 58, 24, 1), ("two_thirds", 43, 384, 0)):
+            with self.subTest(start=start):
+                run = invoke("late", f"--first-attempt={start}", "--compare", "--attempts",
+                             "--plan", "--json")
+                self.assertEqual(run.returncode, status, run.stderr)
+                data = json.loads(run.stdout)
+                self.assertEqual(data["scenario"]["first_attempt"], start)
+                self.assertEqual(data["attempts"][0]["hour"], day * 24)
+                self.assertEqual(data["margin_hours"], margin)
+                self.assertEqual(data["gain_hours"], 384 - margin)
+                self.assertEqual(data["plan"]["latest_start_day"], 57)
+        self.assertNotIn("first_attempt_override", json.loads(invoke("late", "--json").stdout))
         for count, margin, status in ((0, 96, 0), (2, 48, 0), (3, 24, 1), (5, -24, 1)):
             with self.subTest(failures=count):
                 run = invoke("late", "--failures", str(count), "--compare", "--attempts",
