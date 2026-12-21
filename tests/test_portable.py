@@ -327,17 +327,38 @@ class PortableTests(unittest.TestCase):
     def test_source_and_archive_report_the_same_output_failure(self):
         import os
 
-        errors = []
-        for launcher in (["-S", "-m", "renewmargin"], ["-I", "-S", self.archive]):
+        def disconnected():
             reader, writer = os.pipe()
             os.close(reader)
-            with os.fdopen(writer, "wb") as stream:
+            return os.fdopen(writer, "wb")
+
+        errors = []
+        for launcher in (["-S", "-m", "renewmargin"], ["-I", "-S", self.archive]):
+            with disconnected() as stream:
                 run = subprocess.run(
                     [sys.executable, *launcher, ROOT / "examples/late.json", "--json"],
                     cwd=ROOT, timeout=10, stdout=stream, stderr=subprocess.PIPE,
                 )
             self.assertEqual(run.returncode, 3, run.stderr)
             errors.append(json.loads(run.stderr)["error"])
+            # Test interpreter shutdown too. A buffered flush used to turn these
+            # into status 120 even after the command had selected the right code.
+            for args, status, lose_stdout in (
+                (["--json"], 2, False),
+                (["examples/invalid.json"], 2, False),
+                (["--schema", "--output", "examples/late.json"], 3, False),
+                (["examples/late.json", "--json"], 3, True),
+                (["--schema"], 3, True),
+                (["--json", "--help"], 3, True),
+            ):
+                with self.subTest(launcher=launcher[0], args=args), disconnected() as err, \
+                        disconnected() as out:
+                    run = subprocess.run(
+                        [sys.executable, *launcher, *args], cwd=ROOT, timeout=10,
+                        stdout=out if lose_stdout else subprocess.PIPE, stderr=err,
+                    )
+                    self.assertEqual(run.returncode, status)
+                    self.assertFalse(run.stdout)
         self.assertEqual(errors[0], errors[1])
 
     def test_syntax_errors_match_across_distributions(self):
