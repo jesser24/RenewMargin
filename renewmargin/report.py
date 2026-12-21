@@ -128,7 +128,13 @@ class Report:
 
 def _emit(out: TextIO, text: str) -> None:
     # Retrying the whole chunk would duplicate any prefix already written.
-    written = out.write(text)
+    try:
+        written = out.write(text)
+    except UnicodeEncodeError:
+        raise  # Keep the CLI's UTF-8 guidance.
+    except ValueError:
+        # A text stream may close between chunks of a multi-lifetime report.
+        raise OSError("flux de sortie indisponible") from None
     if type(written) is not int or written != len(text):
         raise OSError("écriture incomplète du rapport")
 

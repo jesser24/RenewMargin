@@ -187,6 +187,18 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertNotIn("synthetic", error)
                 self.assertIn("espace", error)
 
+        # A stream may disappear after the initial check, even on a failed verdict.
+        for args in ([str(ROOT / VALID)], [str(ROOT / "examples/late.json")], ["--schema"]):
+            for method in ("write", "flush"):
+                out, err = StringIO(), StringIO()
+                with self.subTest(method=method, args=args), redirect_stderr(err), \
+                        redirect_stdout(out), patch.object(out, method, side_effect=ValueError("synthetic")):
+                    self.assertEqual(main([*args, "--json"]), 3)
+                    error = json.loads(err.getvalue())["error"]
+                    self.assertIn("schéma" if args == ["--schema"] else "rapport", error)
+                    self.assertNotIn("synthetic", error)
+                    self.assertFalse(out.closed)
+
     def test_no_stdout_does_not_turn_into_a_success(self):
         from contextlib import redirect_stderr, redirect_stdout
         from io import StringIO

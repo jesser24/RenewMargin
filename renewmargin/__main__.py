@@ -218,7 +218,10 @@ def main(argv=None) -> int:
                 raise OSError(errno.EBADF, "stdout unavailable")
             passed = write(sys.stdout)
             # A buffered stream can accept every write and fail only at flush.
-            sys.stdout.flush()
+            try:
+                sys.stdout.flush()
+            except ValueError:
+                raise OSError(errno.EBADF, "stdout unavailable") from None
     except (OSError, UnicodeEncodeError) as exc:
         message = "Écriture du schéma impossible" if args.schema else "Écriture du rapport impossible"
         if isinstance(exc, UnicodeEncodeError):
