@@ -83,6 +83,22 @@ Pour tester le calendrier corrigé dans une étape CI, exécutez directement la 
 python3 -m renewmargin examples/adjusted.json --json
 ```
 
+### Combien d’échecs peut-on accepter ?
+
+Gardez le fichier de 64 jours et son départ à J+60. Chaque tentative supplémentaire coûte 24 h. Pour essayer deux puis trois échecs sans modifier les cinq échecs du fichier, lancez ces commandes séparément.
+
+```sh
+python3 -m renewmargin examples/late.json --failures 2 --summary --compare
+python3 -m renewmargin examples/late.json --failures 3 --summary --compare
+```
+
+| Échecs simulés | Marge avec départ à J+60 | Marge avec départ à J+43 | Code |
+| ---: | ---: | ---: | ---: |
+| 2 | +48 h | +456 h | 0 |
+| 3 | +24 h | +432 h | 1 |
+
+Deux échecs laissent exactement les 48 h exigées. Le troisième fait échouer le contrôle du départ à J+60. Le rapport affiche le nombre simulé et la valeur du fichier. Retirez `--failures` pour retrouver le scénario initial. En intégration continue, gardez aussi un contrôle du fichier sans cette option.
+
 ### Repérer la marge la plus faible
 
 Pour tester le même incident sur 90, 64 et 45 jours, partez du fichier de 90 jours et ajoutez les deux autres durées. L’option `--summary` affiche une ligne par règle de départ.

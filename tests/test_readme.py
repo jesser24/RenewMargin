@@ -50,6 +50,14 @@ class ReadmeTests(unittest.TestCase):
         self.assertIn(run.stdout.splitlines()[-1], README)
 
     def test_walkthrough_changes_one_parameter_at_a_time(self):
+        for failures, expected_status in ((2, 0), (3, 1)):
+            args = ["examples/late.json", "--failures", str(failures), "--summary", "--compare"]
+            self.assertIn("python3 -m renewmargin " + " ".join(args), README)
+            run = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args],
+                                 cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8")
+            self.assertEqual(run.returncode, expected_status, run.stderr)
+            initial, alternative = re.findall(r"Marge minimale ([+-]\d+ h)", run.stdout)
+            self.assertIn(f"| {failures} | {initial} | {alternative} | {run.returncode} |", README)
         for name, code, day in (("boundary", 0, 60), ("below", 1, 59)):
             with self.subTest(example=name):
                 args = [f"examples/{name}.json", "--plan"]
@@ -91,6 +99,16 @@ class ReadmeTests(unittest.TestCase):
                     self.assertIn(f"{margin:+d} h", README)
 
     def test_json_guide_matches_each_documented_field(self):
+        args = ["examples/late.json", "--failures", "2", "--json", "--attempts"]
+        self.assertIn("python3 -m renewmargin " + " ".join(args), REPORTS)
+        override = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args],
+                                  cwd=ROOT, timeout=10, capture_output=True)
+        self.assertEqual(override.returncode, 0, override.stderr)
+        simulated = json.loads(override.stdout)
+        self.assertIn('"failure_override": ' + json.dumps(simulated["failure_override"]), REPORTS)
+        self.assertEqual(simulated["scenario"]["failures"], 2)
+        self.assertTrue(simulated["attempts"][2]["succeeded"])
+        self.assertEqual(simulated["margin_hours"], 48)
         guide = PAGES["docs/livraison.md"]
         args = ["examples/late.json", "--attempts", "--compare", "--plan", "--json"]
         self.assertIn("python3 -m renewmargin " + " ".join(args), guide)

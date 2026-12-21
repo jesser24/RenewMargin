@@ -23,7 +23,21 @@ Le code de retour est **1**. Le rapport décrit le calendrier initial et l’alt
 | `two_thirds.passed` | `true` | Verdict du calendrier alternatif |
 | `gain_hours` | +408 | Écart entre la marge alternative et la marge initiale |
 
-L’objet `scenario` contient les six paramètres d’entrée. L’option `--compare` ajoute `two_thirds` et `gain_hours`. Pour retrouver les limites de départ et le détail des tentatives, consultez le [guide des calendriers](calendriers.md).
+L’objet `scenario` contient les six paramètres utilisés pour la simulation. L’option `--compare` ajoute `two_thirds` et `gain_hours`. Pour retrouver les limites de départ et le détail des tentatives, consultez le [guide des calendriers](calendriers.md).
+
+### Simuler un autre nombre d’échecs
+
+```sh
+python3 -m renewmargin examples/late.json --failures 2 --json --attempts
+```
+
+Le rapport indique `"failure_override": {"original": 5, "simulated": 2}`. La valeur de `scenario.failures` est donc 2. Le troisième essai réussit et la marge atteint 48 h. Le code de sortie décrit cette simulation. Relancez sans `--failures` pour contrôler le fichier inchangé et retrouver la marge de −24 h.
+
+La même valeur s’applique aux deux calendriers avec `--compare` et à toutes les durées avec `--also-days`. Chaque résultat détaillé contient son propre objet `failure_override`. Avec `--summary`, cet objet figure une seule fois à la racine du bilan. Il est absent quand vous omettez l’option.
+
+Indiquez `--failures` une seule fois, avec 1 à 18 chiffres de 0 à 9. La valeur 0 simule un succès dès le premier essai. Le fichier doit rester complet et valide, y compris son champ `failures`. En cas d’erreur, le code **2** est renvoyé avant toute création de rapport.
+
+### Quand la comparaison donne une marge plus faible
 
 Le gain peut être négatif. Pour le vérifier, copiez `examples/late.json` dans `mon-scenario.json`, puis fixez `validity_days` à 20 et `first_attempt` à 10. Lancez `python3 -m renewmargin mon-scenario.json --compare --plan --json`.
 
@@ -37,7 +51,7 @@ python3 -m renewmargin examples/control.json --also-days 64,45 --summary --compa
 
 Le bilan conserve le même format pour une ou plusieurs durées. Le fichier compte comme première durée. Le champ `accepted` indique combien de durées passent le contrôle sur `total`. Le verdict `passed` vaut `true` si toutes passent. Dans cet exemple, une seule durée sur trois passe. La marge la plus faible (`minimum_margin_hours`) vaut −480 h pour une validité de 45 jours (`worst_validity_days`).
 
-En cas d’égalité, le bilan retient la première durée rencontrée. Avec `--compare`, l’objet `two_thirds` reprend les mêmes champs pour l’autre règle de départ. Seul le verdict du fichier détermine le code de sortie. Le bilan ne contient pas le tableau `results`. Pour demander le plan ou le détail des tentatives, retirez `--summary` avant d’ajouter `--plan` ou `--attempts`.
+En cas d’égalité, le bilan retient la première durée rencontrée. Avec `--compare`, l’objet `two_thirds` reprend les mêmes compteurs pour l’autre règle de départ. La règle de départ du fichier et le nombre d’échecs simulé déterminent le code de sortie. Le bilan ne contient pas le tableau `results`. Pour demander le plan ou le détail des tentatives, retirez `--summary` avant d’ajouter `--plan` ou `--attempts`.
 
 ## Conserver le rapport de plusieurs durées
 
