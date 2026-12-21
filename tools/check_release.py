@@ -158,6 +158,21 @@ def check_timeline(label, report, calendar, start, margin):
                  success_hour=(start + calendar.failures) * 24,
                  deployed_hour=expiry - margin, expiry_hour=expiry, late_hours=max(0, -margin))
 
+    # Each reference example has either one or six daily attempts, all visible.
+    check_fields(label, report, omitted_attempts=0)
+    rows = report.get("attempts")
+    if not isinstance(rows, list) or len(rows) != calendar.failures + 1:
+        raise CheckError(f"{label}: incorrect attempt count")
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            raise CheckError(f"{label}: invalid attempt {index + 1}")
+        # Work backwards from the last margin instead of repeating the simulation.
+        remaining = calendar.failures - index
+        hypothetical = margin + 24 * remaining
+        check_fields(f"{label} attempt {index + 1}", row, number=index + 1,
+                     hour=(start + index) * 24, succeeded=remaining == 0,
+                     margin_if_success_hours=hypothetical, would_pass=hypothetical >= 48)
+
 
 def check_response(name, run, as_json):
     status, margin = EXPECTED[name]

@@ -64,6 +64,22 @@ class ReleaseTests(TestCase):
     def test_accepts_expected_negative_scenario(self):
         valid = example("late")
         gate.check_response("late", valid, True)
+        for alternative in (False, True):
+            for change in ({"number": 2}, {"hour": -1}, {"succeeded": 0},
+                           {"margin_if_success_hours": 48.0}, {"would_pass": False}):
+                data = json.loads(valid.stdout)
+                report = data["two_thirds"] if alternative else data
+                report["attempts"][2].update(change)
+                with self.subTest(alternative=alternative, change=change):
+                    with self.assertRaisesRegex(gate.CheckError, "attempt 3"):
+                        gate.check_response("late", result(1, json.dumps(data)), True)
+        rows = json.loads(valid.stdout)["attempts"]
+        for change in ({"omitted_attempts": False}, {"omitted_attempts": 1},
+                       {"attempts": None}, {"attempts": rows[:-1]}, {"attempts": rows[::-1]},
+                       {"attempts": [None, *rows[1:]]}, {"attempts": rows + rows[:1]}):
+            with self.subTest(change=change), self.assertRaisesRegex(gate.CheckError, "attempt"):
+                altered = json.loads(valid.stdout) | change
+                gate.check_response("late", result(1, json.dumps(altered)), True)
         for field in ("latest_success_hour", "latest_deployment_hour", "first_hour",
                       "success_hour", "deployed_hour", "expiry_hour", "late_hours"):
             for alternative in (False, True):
