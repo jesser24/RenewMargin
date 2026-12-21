@@ -101,6 +101,8 @@ class _Parser(argparse.ArgumentParser):
             option = exc.argument_name
             if option == "--also-days":
                 self.fail("--also-days attend une liste de durées, par exemple 64,45.")
+            if option == "--validity-days":
+                self.fail("--validity-days attend une durée en jours entiers, par exemple 64.")
             if option == "--failures":
                 self.fail("--failures attend un nombre d’échecs, par exemple 2.")
             if option == "--first-attempt":
@@ -153,6 +155,8 @@ def main(argv=None) -> int:
                         help="calculer la validité minimale et les heures limites du calendrier")
     parser.add_argument("--attempts", action="store_true",
                         help="montrer la marge si chaque essai réussissait (8 lignes maximum)")
+    parser.add_argument("--validity-days", metavar="JOURS", action="append",
+                        help="remplacer la validité du fichier pour cette simulation (au moins 1 jour)")
     parser.add_argument("--also-days", metavar="JOURS", action="append",
                         help="tester aussi d’autres durées en jours, par exemple 64,45")
     parser.add_argument("--failures", metavar="N", action="append",
@@ -175,7 +179,8 @@ def main(argv=None) -> int:
             changes = _simulation_values(args)
             days = _validities(args.also_days)
             # Reject invalid lists before touching either input source.
-            validate_durations(days)
+            primary = changes.get("validity_days")
+            validate_durations(days, simulated=primary if isinstance(primary, int) else None)
             if args.stdin:
                 stream = getattr(sys.stdin, "buffer", None)
                 if not callable(getattr(stream, "read", None)):

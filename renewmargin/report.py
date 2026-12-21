@@ -12,6 +12,7 @@ from .model import (
 
 _INPUT_LIMIT = 10**MAX_DIGITS
 _OVERRIDE_KEYS = {
+    "validity_days": "validity_days_override",
     "failures": "failure_override",
     "first_attempt": "first_attempt_override",
     "interval_hours": "interval_hours_override",
@@ -41,7 +42,8 @@ def validate_hours(interval_hours: int | None, deployment_hours: int | None) -> 
     validate_overrides({name: value for name, value in hours.items() if value is not None})
 
 
-def validate_durations(days: tuple[int, ...], original: int | None = None) -> None:
+def validate_durations(days: tuple[int, ...], original: int | None = None,
+                       *, simulated: int | None = None) -> None:
     """Check additional lifetimes even when a piped scenario is not available yet."""
     seen = set()
     for position, day in enumerate(days, start=1):
@@ -50,7 +52,9 @@ def validate_durations(days: tuple[int, ...], original: int | None = None) -> No
             raise ValueError(f"{location} — indiquez au moins un jour")
         if day >= _INPUT_LIMIT:
             raise ValueError(f"{location} — {MAX_DIGITS} chiffres au maximum")
-        if day == original:
+        if day == simulated:
+            raise ValueError(f"{location} — durée déjà indiquée avec --validity-days")
+        if simulated is None and day == original:
             raise ValueError(f"{location} — durée déjà indiquée dans le fichier")
         if day in seen:
             raise ValueError(f"{location} — durée répétée dans la liste")
@@ -62,6 +66,7 @@ class Report:
     """One validated, reusable request. Keep the source separate from any simulation."""
 
     source: Scenario
+    validity_days: int | None = None
     also_days: tuple[int, ...] = ()
     failures: int | None = None
     first_attempt: int | str | None = None
@@ -91,7 +96,7 @@ class Report:
         if self.summary and (self.plan or self.attempts):
             raise ValueError("Retirez --summary pour afficher --plan ou --attempts.")
         validate_overrides(self._changes())
-        validate_durations(self.also_days, self.source.validity_days)
+        validate_durations(self.also_days, self.source.validity_days, simulated=self.validity_days)
 
     @property
     def failure_override(self) -> dict[str, int] | None:
@@ -227,6 +232,9 @@ def _render(case: Scenario, result: Result, options: Report) -> str:
         report = _json_summary(case, result, options)
         report["scenario"] = asdict(case)
         report.update(options.overrides())
+        # Additional lifetimes are explicit inputs, not replacements of the first one.
+        if case.validity_days != options.validity_days:
+            report.pop("validity_days_override", None)
         if options.compare:
             report["two_thirds"] = _json_summary(alternative, other, options)
             report["gain_hours"] = gain
@@ -267,6 +275,9 @@ def _write_summary(base: Scenario, days: tuple[int, ...], options: Report, out: 
 
 
 def _write_reports(base: Scenario, days: tuple[int, ...], options: Report, out: TextIO) -> bool:
+    if options.validity_days is not None and not options.json:
+        _emit(out, f"Validité simulée — {base.validity_days} j | Validité initiale — "
+                   f"{options.source.validity_days} j\n")
     if options.first_attempt is not None and not options.json:
         def rule(value):
             return "deux tiers" if value == "two_thirds" else f"J+{value}"

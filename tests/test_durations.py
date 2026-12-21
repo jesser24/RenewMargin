@@ -48,6 +48,16 @@ class DurationTests(unittest.TestCase):
         })
 
     def test_original_failure_cannot_be_omitted(self):
+        # Only an explicit replacement can exclude the file's failing lifetime.
+        for days, status, margins in (("67", 0, [600, 48]), ("67,64", 1, [600, 48, -24])):
+            run = run_case("late", days, "--validity-days", "90", "--json", "--compare")
+            self.assertEqual(run.returncode, status, run.stderr)
+            rows = json.loads(run.stdout)["results"]
+            self.assertEqual(rows[0]["validity_days_override"], {"original": 64, "simulated": 90})
+            self.assertEqual([r["margin_hours"] for r in rows], margins)
+            self.assertTrue(all("validity_days_override" not in row for row in rows[1:]))
+            self.assertEqual(rows[0]["two_thirds"]["margin_hours"], 600)
+
         run = run_case("late", "90", "--json")
         self.assertEqual(run.returncode, 1)
         result = json.loads(run.stdout)
