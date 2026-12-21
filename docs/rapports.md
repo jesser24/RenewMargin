@@ -71,6 +71,21 @@ Si un élément du chemin est un fichier, choisissez un dossier existant comme p
 
 Sans `--output`, le rapport est envoyé sur la sortie standard. Dans un pipeline, la fermeture prématurée du lecteur peut aussi produire le code **3**. Évitez de combiner `--output` et une redirection `>`. Le terminal peut vider le fichier redirigé avant même de démarrer Python.
 
+### Enregistrer le bilan depuis Python
+
+Après l’exemple Python du [README](../README.md), réutilisez le même objet `report`. Le mode `"x"` crée un fichier et refuse de remplacer un fichier existant.
+
+```python
+with Path("bilan.json").open("x", encoding="utf-8") as destination:
+    passed = report.write(destination)
+
+print(passed)
+```
+
+Le premier essai affiche `False`. Le fichier contient le même bilan que le flux en mémoire. Un deuxième essai avec le même nom lève `FileExistsError` et préserve le premier fichier.
+
+Le flux doit accepter du texte et renvoyer le nombre de caractères écrits. Si ce nombre est incomplet, `write` lève `OSError` et interrompt le rapport. Le bloc `with` ferme le fichier et peut aussi signaler une erreur au moment de la fermeture. Utilisez le verdict uniquement après la sortie réussie du bloc. En cas d’écriture interrompue, écartez le fichier partiel et recommencez avec un nouveau nom.
+
 ## Corriger une erreur de commande
 
 Consultez `python3 -m renewmargin --help` pour retrouver les options. Les erreurs de syntaxe indiquent la correction attendue sans recopier les arguments inconnus dans les journaux.

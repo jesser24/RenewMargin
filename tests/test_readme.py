@@ -29,9 +29,16 @@ class ReadmeTests(unittest.TestCase):
                 if "://" in link:
                     continue
                 with self.subTest(page=page, link=link):
-                    target = ((ROOT / page).parent / link).resolve()
+                    filename, separator, anchor = link.partition("#")
+                    target = ((ROOT / page).parent / filename).resolve() if filename else ROOT / page
                     self.assertTrue(target.is_relative_to(ROOT))
                     self.assertTrue(target.exists(), target)
+                    if separator:
+                        source_text = target.read_text(encoding="utf-8")
+                        headings = re.findall(r"^#{1,6} (.+)$", source_text, re.MULTILINE)
+                        anchors = [re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-")
+                                   for h in headings]
+                        self.assertIn(anchor, anchors)
 
     def test_quickstart_commands_agree(self):
         for language, launcher in (("sh", "python3"), ("powershell", "py -3")):
@@ -258,6 +265,17 @@ class ReadmeTests(unittest.TestCase):
         self.assertIn("`" + " ".join(map(str, values)) + "`", README)
         self.assertEqual(data["failure_override"], {"original": 5, "simulated": 3})
         self.assertEqual(scenario.failures, 5)
+        self.assertIn('Path("bilan.json").open("x", encoding="utf-8")', REPORTS)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bilan.json"
+            with path.open("x", encoding="utf-8") as destination:
+                saved = report.write(destination)
+                self.assertFalse(destination.closed)
+            self.assertIs(saved, passed)
+            self.assertTrue(destination.closed)
+            with self.assertRaises(FileExistsError), path.open("x", encoding="utf-8"):
+                self.fail("Existing report was reopened for writing")
+            self.assertEqual(path.read_text(encoding="utf-8"), buffer.getvalue())
 
     def check_delivery_summary_table(self):
         guide = PAGES["docs/livraison.md"]
