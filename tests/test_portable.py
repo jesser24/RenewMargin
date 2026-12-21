@@ -146,10 +146,10 @@ class PortableTests(unittest.TestCase):
         self.assertIn("existe", json.loads(again.stderr)["error"])
         self.assertEqual(destination.read_bytes(), before)
 
-    def run_offline(self, target, *args):
+    def run_offline(self, target, *args, data=b""):
         return subprocess.run(
             [sys.executable, "-I", "-S", ROOT / "tests/check_offline.py", target, *args],
-            cwd=self.work, capture_output=True, timeout=10,
+            cwd=self.work, input=data, capture_output=True, timeout=10,
         )
 
     def test_offline_guard_detects_even_a_handled_event(self):
@@ -190,10 +190,38 @@ class PortableTests(unittest.TestCase):
             self.assertIn("schéma", json.loads(repeated.stderr)["error"])
             self.assertEqual(dest.read_bytes(), b"synthetic content")
 
+    def check_stdin_offline(self, target):
+        source = ROOT / "examples/late.json"
+        # Include the BOM and trailing whitespace in the byte budget.
+        document = (b"\xef\xbb\xbf" + source.read_bytes()).ljust(65536)
+        flags = ["--json", "--compare", "--also-days", "90", "--failures", "3"]
+        with tempfile.TemporaryDirectory(dir=self.work) as tmp:
+            dest = Path(tmp) / "rapport.json"
+            for mode in (["--summary"], ["--plan", "--attempts"]):
+                with self.subTest(mode=mode):
+                    reference = self.run_offline(target, source, *flags, *mode)
+                    self.assertEqual(reference.returncode, 1, reference.stderr)
+                    saved = self.run_offline(target, "--stdin", *flags, *mode,
+                                             "--output", dest, data=document)
+                    self.assertEqual(saved.returncode, 1, saved.stderr)
+                    self.assertFalse(saved.stdout or saved.stderr)
+                    self.assertEqual(dest.read_bytes(), reference.stdout)
+                    dest.unlink()
+            invalid = (document + b" ", source.read_bytes() * 2, b"", b"\xff")
+            for raw in invalid:
+                with self.subTest(size=len(raw)):
+                    rejected = self.run_offline(target, "--stdin", *flags, "--output", dest, data=raw)
+                    self.assertEqual(rejected.returncode, 2)
+                    self.assertFalse(rejected.stdout)
+                    self.assertIn("error", json.loads(rejected.stderr))
+                    self.assertFalse(dest.exists())
+
     def test_examples_and_schema_run_without_socket_events(self):
         demo = [ROOT / "examples/late.json", "--attempts", "--compare"]
         baseline = None
         for target in (ROOT, self.archive):
+            with self.subTest(target=target.name, mode="stdin"):
+                self.check_stdin_offline(target)
             with self.subTest(target=target.name, mode="schema"):
                 self.check_schema_offline(target)
             with self.subTest(target=target.name, mode="simulated failures"):
