@@ -19,13 +19,24 @@ _OVERRIDE_KEYS = {
 }
 
 
-def validate_hours(interval_hours: int | None, deployment_hours: int | None) -> None:
-    """Validate timing changes even before a piped scenario is available."""
-    for name, value in (("interval_hours", interval_hours), ("deployment_hours", deployment_hours)):
+def validate_overrides(changes: dict[str, int | str]) -> None:
+    """Apply the same bounds to the Python API and to options before reading stdin."""
+    for name, value in changes.items():
+        if name not in _OVERRIDE_KEYS:
+            raise ValueError("paramètre de simulation inconnu")
+        if name == "first_attempt" and type(value) is str and value == "two_thirds":
+            continue
         lower = minimum_input(name)
-        if value is not None and (type(value) is not int or not lower <= value < _INPUT_LIMIT):
+        if type(value) is not int or not lower <= value < _INPUT_LIMIT:
             option = "--" + name.replace("_", "-")
-            raise ValueError(f"{option} exige un entier >= {lower} de {MAX_DIGITS} chiffres au maximum")
+            hint = " ou two_thirds" if name == "first_attempt" else ""
+            raise ValueError(f"{option} exige un entier >= {lower} de {MAX_DIGITS} chiffres au maximum{hint}")
+
+
+def validate_hours(interval_hours: int | None, deployment_hours: int | None) -> None:
+    """Validate a pair of optional durations independently of a full report."""
+    hours = {"interval_hours": interval_hours, "deployment_hours": deployment_hours}
+    validate_overrides({name: value for name, value in hours.items() if value is not None})
 
 
 def validate_durations(days: tuple[int, ...], original: int | None = None) -> None:
@@ -76,17 +87,7 @@ class Report:
                 raise TypeError("option de rapport non booléenne")
         if self.summary and (self.plan or self.attempts):
             raise ValueError("Retirez --summary pour afficher --plan ou --attempts.")
-        if self.failures is not None and (
-            type(self.failures) is not int or not 0 <= self.failures < _INPUT_LIMIT
-        ):
-            raise ValueError("nombre d’échecs invalide")
-        start = self.first_attempt
-        if start is not None and not (
-            (type(start) is int and 0 <= start < _INPUT_LIMIT)
-            or (type(start) is str and start == "two_thirds")
-        ):
-            raise ValueError("règle de première tentative invalide")
-        validate_hours(self.interval_hours, self.deployment_hours)
+        validate_overrides(self._changes())
         validate_durations(self.also_days, self.source.validity_days)
 
     @property

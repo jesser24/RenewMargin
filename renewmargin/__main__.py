@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from .config import MAX_DIGITS, load_scenario, read_scenario
-from .report import Report, validate_durations, validate_hours, write_schema
+from .report import Report, validate_durations, validate_overrides, write_schema
 
 
 OUTPUT_ERROR = 3
@@ -48,7 +48,7 @@ def _simulation_values(args: argparse.Namespace) -> dict[str, int | str]:
                 values[field] = token
             else:
                 values[field] = _unsigned(token, option)
-    validate_hours(values.get("interval_hours"), values.get("deployment_hours"))
+    validate_overrides(values)
     return values
 
 

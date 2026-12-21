@@ -14,7 +14,7 @@ from unittest.mock import patch
 
 from renewmargin.__main__ import main
 from renewmargin.config import load_scenario
-from renewmargin.report import Report
+from renewmargin.report import Report, validate_hours, validate_overrides
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -82,6 +82,19 @@ class OutputTests(unittest.TestCase):
                     Report(source=source, **{key: value})
         with self.assertRaisesRegex(ValueError, "--interval-hours"):
             Report(source=source, interval_hours=0)
+        validate_hours(None, 0)
+        with self.assertRaisesRegex(ValueError, "--interval-hours"):
+            validate_hours(0, None)
+        with self.assertRaisesRegex(ValueError, "inconnu"):
+            validate_overrides({"unknown": 1})
+        for field in ("interval_hours", "deployment_hours", "failures", "first_attempt"):
+            for value in (False, -1, 10**18, "1"):
+                with self.subTest(field=field, value=value):
+                    with self.assertRaises(ValueError) as parsed:
+                        validate_overrides({field: value})
+                    with self.assertRaises(ValueError) as direct:
+                        Report(source=source, **{field: value})
+                    self.assertEqual(str(parsed.exception), str(direct.exception))
 
     def check_start_overrides(self):
         source = load_scenario(LATE)
