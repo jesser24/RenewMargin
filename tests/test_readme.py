@@ -155,6 +155,20 @@ class ReadmeTests(unittest.TestCase):
         self.assertEqual(len(blocks), 1)
         example = (ROOT / "examples/late.json").read_text(encoding="utf-8")
         self.assertEqual(json.loads(blocks[0]), json.loads(example))
+        self.assertIn("python3 -m renewmargin --schema", README)
+        self.assertIn("python3 -m renewmargin --schema --output mon-schema.json", REPORTS)
+        schema = json.loads((ROOT / "docs/scenario.schema.json").read_bytes())
+        self.assertCountEqual(schema["required"], json.loads(example))
+        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "mon-schema.json"
+            run = subprocess.run(
+                [sys.executable, "-S", "-m", "renewmargin", "--schema", "--output", path],
+                cwd=ROOT, timeout=10, capture_output=True,
+            )
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertFalse(run.stdout or run.stderr)
+            self.assertEqual(json.loads(path.read_bytes()), schema)
 
     def test_demo_outputs(self):
         expected = re.findall(r"```text\n(.*?)```", README + CALENDARS, flags=re.DOTALL)

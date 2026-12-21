@@ -23,6 +23,10 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(vars(case), self.data)
 
     def test_bad_values(self):
+        for token in ("1.0", "1e0"):
+            raw = json.dumps(self.data).replace('"failures": 5', '"failures": ' + token)
+            with self.subTest(token=token), self.assertRaisesRegex(ValueError, "failures"):
+                self.decode(raw.encode())
         for key in self.data:
             for value in (True, False, None, -1, 1.0, "3", [], {}):
                 with self.subTest(field=key, value=value), self.assertRaises(ValueError):

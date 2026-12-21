@@ -150,7 +150,7 @@ python3 -m renewmargin examples/below.json --plan
 
 Dans le second cas, la mise en service a lieu à J+62 à 01 h. Le certificat reste valide, mais il manque une heure de marge. Si vous ne pouvez lancer le renouvellement qu’une fois par jour à 00 h, commencez à **J+59** au plus tard. Le [guide des calendriers](docs/calendriers.md) explique comment lire les heures limites dans le rapport JSON.
 
-### Lire le code de sortie
+### Lire le code de sortie d’une simulation
 
 | Code | Signification | Décision possible |
 | --- | --- | --- |
@@ -174,6 +174,8 @@ Depuis la racine du dépôt, `python3 -I -S tools/check_release.py` exécute les
 ## Décrire un scénario
 
 Pour obtenir de l’aide à la saisie, associez le [schéma JSON de RenewMargin](docs/scenario.schema.json) à vos scénarios dans les paramètres de votre éditeur. Gardez les six champs du scénario. Ajouter une clé `$schema` dans le scénario provoque une erreur de champ inconnu.
+
+La commande `python3 -m renewmargin --schema` affiche le schéma sans lire de scénario. Son code **0** indique que l’export a réussi. Pour vérifier la marge, lancez ensuite une simulation avec votre fichier. Le [guide des rapports](docs/rapports.md#exporter-le-schéma-json) explique comment enregistrer le schéma et quelles erreurs seul le lecteur peut détecter.
 
 Copiez [examples/late.json](examples/late.json) sous le nom `mon-scenario.json` à la racine du projet. Conservez les six champs obligatoires. Pour reproduire le calcul, utilisez ces valeurs de départ.
 

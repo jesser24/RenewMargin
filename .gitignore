@@ -6,4 +6,6 @@ dist/
 
 # Local copies created by the walkthrough
 /mon-scenario.json
+/mon-schema.json
+/bilan.json
 /rapport.json

@@ -2,6 +2,22 @@
 
 Depuis la racine du [projet](../README.md), exécutez les commandes ci-dessous. Sous PowerShell, remplacez `python3` par `py -3`.
 
+## Exporter le schéma JSON
+
+Utilisez le [schéma fourni](scenario.schema.json) pour aider votre éditeur à repérer un champ manquant, une erreur de nom ou un intervalle nul. Pour en obtenir une copie locale depuis le module, choisissez un nom disponible et lancez la commande suivante.
+
+```sh
+python3 -m renewmargin --schema --output mon-schema.json
+```
+
+Avec la version portable, utilisez `python3 renewmargin.pyz --schema --output mon-schema.json` depuis le dossier qui contient l’archive. Chaque commande crée le même document JSON en UTF-8. Dans les paramètres de votre éditeur, associez ce fichier aux seuls scénarios de RenewMargin. L’export fonctionne hors ligne.
+
+Sans `--output`, le schéma est envoyé sur la sortie standard. Le code **0** confirme l’export. Un fichier de scénario ou une option de simulation comme `--plan` avec `--schema` provoque le code **2**. Une erreur d’écriture produit le code **3**. Si le nom est déjà pris, le fichier existant reste intact. Ajoutez `--json` pour recevoir les erreurs au format JSON.
+
+Le schéma décrit les valeurs après décodage. Le lecteur contrôle aussi les 64 Kio maximum, l’encodage UTF-8, les clés répétées et l’écriture des entiers. Saisissez `1` plutôt que `1.0` ou `1e0`, même si votre éditeur les considère comme équivalents.
+
+Vérifiez enfin le calendrier avec `python3 -m renewmargin examples/late.json --json`. Le fichier respecte le schéma et le contrôle de marge échoue avec le code **1**. Le déploiement arrive 24 heures après l’expiration.
+
 ## Lire le résultat JSON
 
 ```sh
