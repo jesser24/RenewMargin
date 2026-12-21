@@ -18,6 +18,26 @@ def cli(*args):
 
 class DiagnosticsTests(unittest.TestCase):
     def test_bad_arguments_return_one_json_error(self):
+        from contextlib import redirect_stderr, redirect_stdout
+        from io import BytesIO, StringIO, TextIOWrapper
+        from unittest.mock import patch
+        from renewmargin.__main__ import main
+
+        for args in (["--also-days", "0"], ["--also-days", "45,045"],
+                     ["--also-days", "7,"], ["--failures", "1.5"]):
+            with self.subTest(args=args), TextIOWrapper(BytesIO(b"unread")) as source, \
+                    patch.object(sys, "stdin", source), redirect_stderr(StringIO()) as err, \
+                    redirect_stdout(StringIO()) as out:
+                self.assertEqual(main(["--stdin", "--json", *args]), 2)
+                self.assertEqual(source.buffer.tell(), 0)
+                self.assertFalse(out.getvalue())
+                self.assertIn(args[0], json.loads(err.getvalue())["error"])
+        for missing in (None, StringIO()):
+            with self.subTest(stream=missing), patch.object(sys, "stdin", missing), \
+                    redirect_stderr(StringIO()) as err:
+                self.assertEqual(main(["--stdin", "--json"]), 2)
+                self.assertIn("entrée standard", json.loads(err.getvalue())["error"])
+
         for args in (("--json",), (VALID, "--json", "--unknown"),
                      (VALID, "--also-days", "-1,2", "--json"),
                      ("--json", VALID, "--also-days"),

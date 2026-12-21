@@ -106,6 +106,18 @@ class OutputTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), before)
 
     def test_invalid_last_duration_and_invalid_scenario_create_nothing(self):
+        for raw in (b"", b'{"synthetic_private":', b"\xff", VALID.read_bytes() + b"{}",
+                    VALID.read_bytes().ljust(65537), b'{"failures":1,"failures":2}'):
+            with self.subTest(size=len(raw)):
+                run = subprocess.run(
+                    command("--stdin", "--json", "--output", self.file), cwd=ROOT, timeout=10,
+                    input=raw, capture_output=True,
+                )
+                self.assertEqual(run.returncode, 2)
+                self.assertFalse(run.stdout)
+                self.assertFalse(self.file.exists())
+                self.assertEqual(set(json.loads(run.stderr)), {"error"})
+                self.assertNotIn(b"synthetic_private", run.stderr)
         source = load_scenario(VALID)
         for field in fields(source):
             for value in (10**18, 10**4400):

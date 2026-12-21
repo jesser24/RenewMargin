@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from .config import MAX_DIGITS, load_scenario, read_scenario
-from .report import Report, write_schema
+from .report import Report, validate_durations, write_schema
 
 
 OUTPUT_ERROR = 3
@@ -118,17 +118,20 @@ def main(argv=None) -> int:
         if args.schema:
             write = write_schema
         else:
-            # Validate the whole document so an override cannot hide an invalid value.
+            failures = _unsigned(args.failures[0], "--failures") if args.failures else None
+            days = _validities(args.also_days)
             if args.stdin:
+                # Reject invalid options before waiting for a pipe to reach EOF.
+                validate_durations(days)
                 stream = getattr(sys.stdin, "buffer", None)
-                if stream is None:
+                if not callable(getattr(stream, "read", None)):
                     raise ValueError("entrée standard indisponible")
                 base = read_scenario(stream)
             else:
                 base = load_scenario(args.scenario)
+            # Only apply overrides after validating the complete document.
             report = Report(
-                source=base, failures=_unsigned(args.failures[0], "--failures") if args.failures else None,
-                also_days=_validities(args.also_days), json=args.json, compare=args.compare,
+                source=base, failures=failures, also_days=days, json=args.json, compare=args.compare,
                 attempts=args.attempts, plan=args.plan, summary=args.summary,
             )
             write = report.write

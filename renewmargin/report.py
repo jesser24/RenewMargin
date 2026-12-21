@@ -12,6 +12,22 @@ from .model import (
 _INPUT_LIMIT = 10**MAX_DIGITS
 
 
+def validate_durations(days: tuple[int, ...], original: int | None = None) -> None:
+    """Check additional lifetimes even when a piped scenario is not available yet."""
+    seen = set()
+    for position, day in enumerate(days, start=1):
+        location = f"--also-days, position {position}"
+        if type(day) is not int or day < 1:
+            raise ValueError(f"{location} — indiquez au moins un jour")
+        if day >= _INPUT_LIMIT:
+            raise ValueError(f"{location} — {MAX_DIGITS} chiffres au maximum")
+        if day == original:
+            raise ValueError(f"{location} — durée déjà indiquée dans le fichier")
+        if day in seen:
+            raise ValueError(f"{location} — durée répétée dans la liste")
+        seen.add(day)
+
+
 @dataclass(frozen=True, kw_only=True)
 class Report:
     """One validated, reusable request. Keep the source separate from any simulation."""
@@ -45,18 +61,7 @@ class Report:
             type(self.failures) is not int or not 0 <= self.failures < _INPUT_LIMIT
         ):
             raise ValueError("nombre d’échecs invalide")
-        seen = set()
-        for position, day in enumerate(self.also_days, start=1):
-            location = f"--also-days, position {position}"
-            if type(day) is not int or day < 1:
-                raise ValueError(f"{location} — indiquez au moins un jour")
-            if day >= _INPUT_LIMIT:
-                raise ValueError(f"{location} — {MAX_DIGITS} chiffres au maximum")
-            if day == self.source.validity_days:
-                raise ValueError(f"{location} — durée déjà indiquée dans le fichier")
-            if day in seen:
-                raise ValueError(f"{location} — durée répétée dans la liste")
-            seen.add(day)
+        validate_durations(self.also_days, self.source.validity_days)
 
     @property
     def failure_override(self) -> dict[str, int] | None:
