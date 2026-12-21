@@ -61,7 +61,9 @@ class OutputTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), before)
 
     def test_invalid_last_duration_and_invalid_scenario_create_nothing(self):
-        for args in ([VALID, "--also-days", "90,45,045"], [ROOT / "examples/invalid.json"]):
+        for args in ([VALID, "--also-days", "90,45,045"], [ROOT / "examples/invalid.json"],
+                     [VALID, "--also-days", "90,45,045", "--summary"],
+                     [VALID, "--summary", "--plan"], [VALID, "--attempts", "--summary"]):
             with self.subTest(args=args):
                 run = invoke(*args, "--output", self.file, "--json")
                 self.assertEqual(run.returncode, 2)

@@ -156,6 +156,25 @@ class PortableTests(unittest.TestCase):
         demo = [ROOT / "examples/late.json", "--attempts", "--compare"]
         baseline = None
         for target in (ROOT, self.archive):
+            with self.subTest(target=target.name, mode="summary"), tempfile.TemporaryDirectory(
+                    dir=self.work) as tmp:
+                # The last two lifetimes tie for the minimum. Keep the first of them.
+                args = [ROOT / "examples/adjusted.json", "--also-days", "23,21",
+                        "--summary", "--json"]
+                output = Path(tmp) / "summary.json"
+                shown = self.run_offline(target, *args)
+                self.assertEqual(shown.returncode, 0, shown.stderr)
+                self.assertEqual(json.loads(shown.stdout), {
+                    "passed": True, "accepted": 3, "total": 3,
+                    "minimum_margin_hours": 48, "worst_validity_days": 23,
+                })
+                saved = self.run_offline(target, *args, "--output", output)
+                self.assertEqual(saved.returncode, 0, saved.stderr)
+                self.assertFalse(saved.stdout or saved.stderr)
+                self.assertEqual(output.read_bytes(), shown.stdout)
+                again = self.run_offline(target, demo[0], "--summary", "--output", output)
+                self.assertEqual(again.returncode, 3)
+                self.assertEqual(output.read_bytes(), shown.stdout)
             with self.subTest(target=target.name, mode="text and saved report"):
                 shown = self.run_offline(target, *demo)
                 self.assertEqual(shown.returncode, 1, shown.stderr)

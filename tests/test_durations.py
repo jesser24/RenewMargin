@@ -144,6 +144,19 @@ class DurationTests(unittest.TestCase):
                          [(d - 65) * 24 for d in [90, *days]])
         self.assertTrue(all(r["passed"] for r in rows[:-1]))
         self.assertFalse(rows[-1]["passed"])
+        compact = run_case("control", ",".join(map(str, days)), "--compare", "--json", "--summary")
+        self.assertEqual(compact.returncode, run.returncode)
+        self.assertLess(len(compact.stdout), 512)
+        summary = json.loads(compact.stdout)
+        for key in (None, "two_thirds"):
+            reports = [row[key] if key else row for row in rows]
+            stats = summary[key] if key else summary
+            worst = min(reports, key=lambda report: report["margin_hours"])
+            self.assertEqual(stats["total"], len(reports))
+            self.assertEqual(stats["accepted"], sum(r["passed"] for r in reports))
+            self.assertEqual(stats["passed"], all(r["passed"] for r in reports))
+            self.assertEqual(stats["minimum_margin_hours"], worst["margin_hours"])
+            self.assertEqual(stats["worst_validity_days"] * 24, worst["expiry_hour"])
 
     def test_invalid_last_duration_never_writes_earlier_results(self):
         days = ",".join(map(str, range(101, 401)))
