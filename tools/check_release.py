@@ -182,17 +182,24 @@ def check_response(name, run, as_json):
     if not body or other:
         raise CheckError(f"{name}: empty response or unexpected output stream")
     if not as_json:
-        lines = body.decode("utf-8").splitlines()
         if status == 2:
-            if lines != [f"Entrée invalide — {EXPECTED_INPUT_ERROR}"]:
+            if body.decode("utf-8").splitlines() != [f"Entrée invalide — {EXPECTED_INPUT_ERROR}"]:
                 raise CheckError(f"{name}: incorrect input diagnostic")
             return
         verdict = "OK" if status == 0 else "ÉCHEC"
         detail = {"late": " (retard de 24 h)", "below": " (sous le seuil)",
                   "expiry": " (à l’échéance)"}.get(name, "")
-        expected = f"{verdict} | Marge {margin:+d} h{detail} | Seuil 48 h"
-        if lines[-1] != expected:
-            raise CheckError(f"{name}: incorrect text margin or verdict")
+        calendar = CALENDARS[name]
+        success = calendar.first + calendar.failures
+        day, hour = divmod(calendar.validity * 24 - margin, 24)
+        expected = (
+            f"Émission J+0 | Échéance J+{calendar.validity} 00 h\n"
+            f"Première tentative J+{calendar.first} 00 h | Échecs {calendar.failures} | Intervalle 24 h\n"
+            f"Succès J+{success} 00 h | Déploiement J+{day} {hour:02d} h\n"
+            f"{verdict} | Marge {margin:+d} h{detail} | Seuil 48 h\n"
+        ).encode("utf-8")
+        if body not in (expected, expected.replace(b"\n", b"\r\n")):
+            raise CheckError(f"{name}: incorrect text timeline, margin or verdict")
         return
     data = read_report(body, name)
     if not isinstance(data, dict):

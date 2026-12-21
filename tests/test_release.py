@@ -123,10 +123,13 @@ class ReleaseTests(TestCase):
                 gate.check_response("late", result(1, json.dumps(data)), True)
 
     def test_text_must_give_correct_signed_margin_and_verdict(self):
-        line = "ÉCHEC | Marge -24 h (retard de 24 h) | Seuil 48 h"
-        gate.check_response("late", result(1, (line + "\r\n").encode()), False)
-        for wrong in (line.replace("ÉCHEC", "OK"), line.replace("-24", "+24"),
-                      line.replace("24 h)", "1 h)"), line + "\nOK", "unrelated"):
+        report = example("late", detailed=False).stdout.decode().replace("\r\n", "\n")
+        for ending in ("\n", "\r\n"):
+            gate.check_response("late", result(1, report.replace("\n", ending).encode()), False)
+        for wrong in (report.replace("ÉCHEC", "OK"), report.replace("-24", "+24"),
+                      report.replace("24 h)", "1 h)"), report + "OK\n", "unrelated",
+                      report.splitlines()[-1] + "\n", report.replace("J+65", "J+64"),
+                      report.replace("Échecs 5", "Échecs 4"), "extra\n" + report, report.rstrip()):
             with self.subTest(wrong=wrong), self.assertRaisesRegex(gate.CheckError, "text"):
                 gate.check_response("late", result(1, wrong.encode()), False)
 
@@ -191,14 +194,15 @@ class ReleaseTests(TestCase):
                         gate.check_response(name, changed, True)
 
     def test_different_portable_output_stops_release(self):
-        verdict = b"OK | Marge +600 h | Seuil 48 h\n"
+        # Both conventions are valid separately, but the two builds must agree byte for byte.
+        report = example("control", detailed=False).stdout.replace(b"\r\n", b"\n")
         with patch.object(gate, "execute", side_effect=[
-            result(0), result(0, verdict), result(0, b"extra\n" + verdict)
+            result(0), result(0, report), result(0, report.replace(b"\n", b"\r\n"))
         ]), self.assertRaisesRegex(gate.CheckError, "differs"):
             gate.check_examples(gate.ROOT)
 
     def test_second_run_must_match_exit_and_both_streams(self):
-        baseline = result(0, b"OK | Marge +600 h | Seuil 48 h\n")
+        baseline = example("control", detailed=False)
         for label, index in (("source", 2), ("portable", 3)):
             for changed in (result(1, baseline.stdout), result(0, baseline.stdout + b" "),
                             result(0, baseline.stdout, b"warning")):
@@ -219,7 +223,7 @@ class ReleaseTests(TestCase):
             gate.check_examples(gate.ROOT)
 
     def test_replays_same_commands_from_same_directories(self):
-        text = result(0, b"OK | Marge +600 h | Seuil 48 h\n")
+        text = example("control", detailed=False)
         data = example("control")
         with tempfile.TemporaryDirectory() as temp, patch.object(
                 gate, "EXPECTED", {"control": (0, 600)}
