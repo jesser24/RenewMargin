@@ -23,6 +23,16 @@ class DiagnosticsTests(unittest.TestCase):
         from unittest.mock import patch
         from renewmargin.__main__ import main
 
+        closed = StringIO()
+        closed.close()
+        for missing in (None, closed):
+            for args in ([], ["--json"], ["--unknown"], ["--json", "--failures"]):
+                with self.subTest(args=args, missing=missing), redirect_stderr(missing), \
+                        redirect_stdout(StringIO()) as out, self.assertRaises(SystemExit) as exc:
+                    main(args)
+                self.assertEqual(exc.exception.code, 2)
+                self.assertFalse(out.getvalue())
+
         for args in (["--also-days", "0"], ["--also-days", "45,045"],
                      ["--also-days", "7,"], ["--failures", "1.5"]):
             with self.subTest(args=args), TextIOWrapper(BytesIO(b"unread")) as source, \

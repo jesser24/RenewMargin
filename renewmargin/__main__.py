@@ -57,10 +57,10 @@ class _Parser(argparse.ArgumentParser):
         self.json_errors = json_errors
 
     def fail(self, hint):
-        if self.json_errors:
-            self.exit(2, json.dumps({"error": hint}) + "\n")
-        self.print_usage(sys.stderr)
-        self.exit(2, f"Commande invalide — {hint}\n")
+        # argparse can send usage to stdout when stderr is unavailable.
+        prefix = "" if self.json_errors else self.format_usage() + "Commande invalide — "
+        _diagnose(hint, self.json_errors, prefix=prefix)
+        self.exit(2)
 
     def error(self, message=None):
         # argparse may include user-supplied values in its localized messages.
