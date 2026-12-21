@@ -163,10 +163,39 @@ class PortableTests(unittest.TestCase):
         self.assertEqual(run.returncode, 97, run.stderr)
         self.assertIn(b"socket.synthetic", run.stderr)
 
-    def test_every_example_runs_without_socket_events(self):
+    def check_schema_offline(self, target):
+        reference = (ROOT / "docs/scenario.schema.json").read_text(encoding="utf-8")
+        shown = self.run_offline(target, "--schema")
+        self.assertEqual(shown.returncode, 0, shown.stderr)
+        self.assertFalse(shown.stderr)
+        self.assertEqual(shown.stdout.decode("utf-8").replace("\r\n", "\n"), reference)
+        with tempfile.TemporaryDirectory(dir=self.work) as tmp:
+            dest = Path(tmp) / "schéma local.json"
+            args = ["--schema", "--json", "--output", dest]
+            for extra in (["--compare"], [ROOT / "examples/late.json"], ["--failures", "2"]):
+                with self.subTest(extra=extra):
+                    conflict = self.run_offline(target, *args, *extra)
+                    self.assertEqual(conflict.returncode, 2)
+                    self.assertFalse(conflict.stdout)
+                    self.assertIn("--schema", json.loads(conflict.stderr)["error"])
+                    self.assertFalse(dest.exists())
+            saved = self.run_offline(target, *args)
+            self.assertEqual(saved.returncode, 0, saved.stderr)
+            self.assertFalse(saved.stdout or saved.stderr)
+            self.assertEqual(dest.read_bytes(), shown.stdout)
+            dest.write_bytes(b"synthetic content")
+            repeated = self.run_offline(target, *args)
+            self.assertEqual(repeated.returncode, 3)
+            self.assertFalse(repeated.stdout)
+            self.assertIn("schéma", json.loads(repeated.stderr)["error"])
+            self.assertEqual(dest.read_bytes(), b"synthetic content")
+
+    def test_examples_and_schema_run_without_socket_events(self):
         demo = [ROOT / "examples/late.json", "--attempts", "--compare"]
         baseline = None
         for target in (ROOT, self.archive):
+            with self.subTest(target=target.name, mode="schema"):
+                self.check_schema_offline(target)
             with self.subTest(target=target.name, mode="simulated failures"):
                 for count, status, margin in ((2, 0, 48), (3, 1, 24)):
                     args = [demo[0], "--failures", str(count), "--compare", "--also-days", "90"]

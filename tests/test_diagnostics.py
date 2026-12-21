@@ -91,7 +91,7 @@ class DiagnosticsTests(unittest.TestCase):
         import os
 
         # No reader is present, even when the child starts writing immediately.
-        for args in ((VALID,), ("examples/late.json", "--json"),
+        for args in ((VALID,), ("examples/late.json", "--json"), ("--schema", "--json"),
                      (VALID, "--json", "--also-days", ",".join(map(str, range(100, 301))))):
             with self.subTest(args=args):
                 reader, writer = os.pipe()
@@ -105,7 +105,7 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertEqual(len(run.stderr.splitlines()), 1)
                 message = (json.loads(run.stderr)["error"] if "--json" in args
                            else run.stderr.decode())
-                self.assertIn("rapport", message)
+                self.assertIn("schéma" if "--schema" in args else "rapport", message)
                 self.assertNotIn("Traceback", message)
 
     def test_output_failure_preserves_caller_stream_and_redacts_os_details(self):
