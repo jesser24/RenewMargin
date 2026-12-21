@@ -50,6 +50,7 @@ class PortableTests(unittest.TestCase):
             self.assertCountEqual(documented, modules)
 
     def test_only_a_no_argument_build_replaces_the_archive(self):
+        self.check_read_only_comparison()
         before = self.archive.read_bytes()
         self.build()
         self.assertEqual(self.archive.read_bytes(), before)
@@ -82,6 +83,34 @@ class PortableTests(unittest.TestCase):
                         else:
                             self.assertFalse(target.parent.exists())
 
+    def check_read_only_comparison(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "dist" / "renewmargin.pyz"
+            target.parent.mkdir()
+            marker = Path(tmp) / "executed"
+            with ZipFile(target, "w") as fixture:
+                fixture.writestr("__main__.py", 'from pathlib import Path\nPath("executed").touch()\n')
+            valid = self.archive.read_bytes()
+            for label, content, status in (
+                ("other zip", target.read_bytes(), 1),
+                ("truncated", valid[:-1], 1),
+                ("appended", valid + b"!", 1),
+                ("modified", b"!" + valid[1:], 1),
+                ("current", valid, 0),
+            ):
+                with self.subTest(archive=label):
+                    target.write_bytes(content)
+                    before = target.stat()
+                    run = subprocess.run([sys.executable, "-I", "-S", BUILDER, "--check"],
+                                         cwd=tmp, capture_output=True, timeout=10)
+                    self.assertFalse(marker.exists())
+                    self.assertEqual(run.returncode, status, run.stderr)
+                    self.assertFalse(run.stdout if status else run.stderr)
+                    self.assertEqual(target.read_bytes(), content)
+                    after = target.stat()
+                    self.assertEqual((before.st_ino, before.st_mtime_ns), (after.st_ino, after.st_mtime_ns))
+                    self.assertEqual(list(target.parent.iterdir()), [target])
+
     def test_zip_entry_ignores_host_defaults(self):
         def dos_entry(name):
             entry = ZipInfo(name)
@@ -106,6 +135,16 @@ class PortableTests(unittest.TestCase):
         )
         self.assertEqual((checkout / "dist/renewmargin.pyz").read_bytes(),
                          self.archive.read_bytes())
+        # A change in the local sources alone must also invalidate the old archive.
+        check = [sys.executable, "-I", "-S", "tools/build_zipapp.py", "--check"]
+        subprocess.run(check, cwd=checkout, capture_output=True, timeout=10, check=True)
+        module = checkout / "renewmargin/model.py"
+        with module.open("ab") as stream:
+            stream.write(b"\r\n# synthetic change\r\n")
+        stale = subprocess.run(check, cwd=checkout, capture_output=True, timeout=10)
+        self.assertEqual(stale.returncode, 1)
+        self.assertIn(b"differs", stale.stderr)
+        self.assertEqual((checkout / "dist/renewmargin.pyz").read_bytes(), self.archive.read_bytes())
 
     def test_movable_archive_and_relative_scenario(self):
         folder = self.work / "données de test"
