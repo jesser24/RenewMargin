@@ -171,6 +171,8 @@ Dans le second cas, la mise en service a lieu à J+62 à 01 h. Le certificat res
 
 Avec `--json`, les codes **0** et **1** produisent un rapport. Lisez `passed` pour le verdict, `margin_hours` pour la marge d’un scénario détaillé et `minimum_margin_hours` pour la marge la plus faible avec `--summary`. Une erreur de saisie produit un objet JSON avec la clé `error` sur la sortie d’erreur. L’option `--output` enregistre le rapport dans un nouveau fichier.
 
+Dans un pipeline, récupérez le code de RenewMargin avant de lire le rapport. Si le lecteur des diagnostics se déconnecte, le message peut manquer. Le [guide des rapports](docs/rapports.md#distinguer-un-refus-du-calendrier-dune-erreur-décriture) montre comment distinguer un calendrier refusé d’une erreur d’écriture.
+
 ## Choisir la prochaine étape
 
 | Objectif | Guide |

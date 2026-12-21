@@ -328,6 +328,24 @@ class ReadmeTests(unittest.TestCase):
                 self.assertIn(row, guide)
 
     def test_new_report_example(self):
+        args = ["examples/late.json", "--summary", "--json", "--output"]
+        self.assertIn("python3 -m renewmargin " + " ".join(args) + " essai.json", REPORTS)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "essai.json"
+            command = [sys.executable, "-S", "-m", "renewmargin", *args, path]
+            first = subprocess.run(command, cwd=ROOT, timeout=10, capture_output=True)
+            self.assertEqual(first.returncode, 1)
+            self.assertFalse(first.stdout or first.stderr)
+            original = path.read_bytes()
+            summary = json.loads(original)
+            self.assertIs(summary["passed"], False)
+            self.assertEqual(summary["minimum_margin_hours"], -24)
+            repeat = subprocess.run(command, cwd=ROOT, timeout=10, capture_output=True)
+            self.assertEqual(repeat.returncode, 3)
+            self.assertFalse(repeat.stdout)
+            self.assertIn("existe", json.loads(repeat.stderr)["error"])
+            self.assertEqual(path.read_bytes(), original)
+
         args = ["examples/adjusted.json", "--also-days", "90,45", "--plan", "--json"]
         self.assertIn("python3 -m renewmargin " + " ".join(args) + " --output rapport.json", REPORTS)
         with tempfile.TemporaryDirectory() as tmp:

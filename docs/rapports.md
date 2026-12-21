@@ -107,6 +107,19 @@ Si un élément du chemin est un fichier, choisissez un dossier existant comme p
 
 Sans `--output`, le rapport est envoyé sur la sortie standard. Dans un pipeline, la fermeture prématurée du lecteur peut aussi produire le code **3**. Évitez de combiner `--output` et une redirection `>`. Le terminal peut vider le fichier redirigé avant même de démarrer Python.
 
+### Distinguer un refus du calendrier d’une erreur d’écriture
+
+Depuis la racine du projet, choisissez un nom disponible et lancez deux fois la même commande. Si votre terminal s’arrête au premier code non nul, lancez chaque essai séparément.
+
+```sh
+python3 -m renewmargin examples/late.json --summary --json --output essai.json
+```
+
+1. Au premier essai, le code **1** signifie que le rapport est complet. Dans `essai.json`, `passed` vaut `false` et `minimum_margin_hours` vaut −24.
+2. Au second essai, le code **3** signifie que RenewMargin a refusé de remplacer le fichier. Le rapport visible sur le disque provient du premier essai. Utilisez un autre nom pour obtenir un nouveau résultat.
+
+Dans un pipeline, consultez le code du processus RenewMargin lui-même. Une commande placée après le caractère `|` peut réussir même si RenewMargin a échoué. Si le collecteur de diagnostics ferme son canal, le code **2** ou **3** reste disponible et la sortie standard ne reçoit aucun message de remplacement. Une interruption détectée pendant l’écriture de l’aide ou du schéma donne également **3**.
+
 ### Enregistrer le bilan depuis Python
 
 Après l’exemple Python du [README](../README.md), réutilisez le même objet `report`. Le mode `"x"` crée un fichier et refuse de remplacer un fichier existant.
