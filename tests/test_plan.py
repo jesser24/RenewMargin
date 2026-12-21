@@ -37,6 +37,8 @@ class PlanTests(unittest.TestCase):
         limits = plan(Scenario(1, 0, 0, 1, 0, 0))
         self.assertEqual(limits.latest_start_day, 0)
         self.assertEqual(limits.max_failures, 23)
+        self.assertEqual(limits.latest_success_hour, 23)
+        self.assertEqual(limits.latest_deployment_hour, 23)
         self.assertIsNone(limits.max_interval_hours)
         self.assertEqual(limits.min_validity_days, 1)
         self.assertEqual(plan(Scenario(1, "two_thirds", 0, 1, 0, 0)).min_validity_days, 3)
@@ -49,6 +51,8 @@ class PlanTests(unittest.TestCase):
         limits = plan(Scenario(1, 0, 0, 1, 24, 0))
         self.assertIsNone(limits.latest_start_day)
         self.assertIsNone(limits.max_failures)
+        self.assertIsNone(limits.latest_success_hour)
+        self.assertEqual(limits.latest_deployment_hour, 23)
 
     def test_no_start_for_given_failures_but_success_possible(self):
         limits = plan(Scenario(1, 0, 1, 24, 0, 1))

@@ -101,6 +101,8 @@ class Plan:
     shortfall_hours: int
     max_interval_hours: int | None
     min_validity_days: int
+    latest_success_hour: int | None
+    latest_deployment_hour: int | None
 
 
 def _min_validity_days(case: Scenario) -> int:
@@ -140,6 +142,8 @@ def plan(case: Scenario) -> Plan:
         shortfall_hours=max(0, -slack),
         max_interval_hours=interval,
         min_validity_days=_min_validity_days(case),
+        latest_success_hour=case.success_deadline if case.success_deadline >= 0 else None,
+        latest_deployment_hour=case.deployment_deadline if case.deployment_deadline >= 0 else None,
     )
 
 

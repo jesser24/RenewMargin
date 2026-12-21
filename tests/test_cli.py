@@ -132,6 +132,7 @@ runpy.run_module("renewmargin", run_name="__main__")
             "max_interval_hours": 9,
             "max_deployment_hours": None, "shortfall_hours": 72,
             "min_validity_days": 67,
+            "latest_success_hour": 1488, "latest_deployment_hour": 1488,
         })
         adjusted = invoke("adjusted", "--json", "--plan")
         self.assertEqual(data["two_thirds"]["plan"], json.loads(adjusted.stdout)["plan"])
@@ -149,7 +150,17 @@ runpy.run_module("renewmargin", run_name="__main__")
             "max_interval_hours": None,
             "max_deployment_hours": 48, "shortfall_hours": 1,
             "min_validity_days": 65,
+            "latest_success_hour": 1439, "latest_deployment_hour": 1488,
         })
+        multi = invoke("boundary", "--also-days", "4,3,2,1", "--json", "--plan", "--compare")
+        self.assertEqual(multi.returncode, 1)
+        rows = json.loads(multi.stdout)["results"]
+        for series in (rows, [row["two_thirds"] for row in rows]):
+            limits = [row["plan"] for row in series]
+            self.assertEqual([p["latest_success_hour"] for p in limits],
+                             [1440, 0, None, None, None])
+            self.assertEqual([p["latest_deployment_hour"] for p in limits],
+                             [1488, 48, 24, 0, None])
 
     def test_plan_text_distinguishes_zero_from_infeasible(self):
         boundary = invoke("boundary", "--plan")
