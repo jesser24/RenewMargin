@@ -15,6 +15,8 @@ Succès J+65 00 h | Déploiement J+65 00 h
 ÉCHEC | Marge -24 h (retard de 24 h) | Seuil 48 h
 Validité minimale pour cette règle de départ — 67 jours
 Dernier départ possible pour le nombre d’échecs prévu — J+57
+Renouvellement réussi au plus tard — J+62 00 h
+Mise en service au plus tard — J+62 00 h
 Échecs tolérés à J+60 — 2
 Intervalle maximal entre tentatives — 9 h
 Durée maximale du déploiement — même un déploiement immédiat ne suffit pas
@@ -29,18 +31,22 @@ Le plan fait varier un seul paramètre à la fois.
 - **Si le départ à J+60 et les cinq échecs restent fixes**, quel intervalle choisir ? Répartissez les 48 heures disponibles entre les cinq intervalles. Avec des heures entières, le maximum est de **9 h**. Il reste alors 51 h de marge. À 10 h entre essais, la marge tombe à 46 h.
 - **Si le renouvellement réussit à J+65**, un déploiement immédiat suffit-il ? Le certificat a expiré depuis 24 h. Pour conserver 48 h de marge, il faut avancer la mise en service de **72 h**, jusqu’à J+62. Réduire uniquement le délai de déploiement ne suffit donc pas.
 
-Avec `--plan --json`, l’objet `plan` fournit six valeurs.
+Avec `--plan --json`, l’objet `plan` fournit les limites suivantes.
 
 | Champ | Interprétation |
 | --- | --- |
 | `latest_start_day` | Dernier jour entier possible pour la première tentative |
+| `latest_success_hour` | Dernière heure possible pour réussir le renouvellement en réservant le délai de déploiement |
+| `latest_deployment_hour` | Dernière heure possible pour terminer la mise en service en conservant la marge exigée |
 | `max_failures` | Nombre maximal d’échecs avant le premier succès |
 | `max_interval_hours` | Intervalle maximal en heures entières entre deux tentatives |
 | `max_deployment_hours` | Durée totale maximale entre le succès et la mise en service |
 | `shortfall_hours` | Nombre d’heures à gagner pour réussir le contrôle, ou zéro si le scénario passe |
 | `min_validity_days` | Durée minimale de validité en jours entiers pour conserver la même règle de départ et respecter le seuil |
 
-Pour le départ, les échecs et le déploiement, `0` reste réalisable et `null` indique qu’aucune valeur du paramètre ne suffit. Si le seuil vaut zéro, le calcul réserve une heure pour que le déploiement précède l’échéance.
+Les heures limites se comptent depuis l’émission et sont incluses. Une heure limite de `0` désigne J+0 à 00 h. La valeur `null` indique que le délai est impossible à respecter même en commençant dès l’émission. Si le seuil vaut zéro, le calcul réserve une heure pour que le déploiement précède l’échéance.
+
+La limite de mise en service dépend uniquement de la validité et de la marge exigée. Avec une validité de 3 jours et un seuil de 48 h, elle tombe à J+1. Si le déploiement prend 48 h, il faudrait réussir le renouvellement avant l’émission. Le rapport indique alors `latest_success_hour` à `null` et `latest_deployment_hour` à `24`. Pour le départ, les échecs et la durée du déploiement, `0` reste réalisable et `null` indique qu’aucune valeur du paramètre ne suffit.
 
 L’intervalle doit durer au moins une heure. Si `scenario.failures` vaut zéro, la première tentative réussit et `max_interval_hours` vaut `null` car aucun intervalle ne s’écoule. Avec un ou plusieurs échecs, `null` signifie que même des tentatives espacées d’une seule heure ne suffisent pas.
 
