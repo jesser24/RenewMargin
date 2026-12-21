@@ -62,6 +62,12 @@ class OutputTests(unittest.TestCase):
 
     def check_start_overrides(self):
         source = load_scenario(LATE)
+        self.assertIsNone(Report(source=source).failure_override)
+        combined = Report(source=source, first_attempt=60, failures=0)
+        metadata = combined.overrides()
+        metadata["failure_override"]["simulated"] = 99
+        self.assertEqual(combined.failure_override, {"original": 5, "simulated": 0})
+        self.assertEqual(combined.overrides()["first_attempt_override"], {"original": 60, "simulated": 60})
         for start, margin in ((0, 1416), (57, 48), (58, 24), (60, -24), ("two_thirds", 384)):
             for summary in (False, True):
                 with self.subTest(start=start, summary=summary):

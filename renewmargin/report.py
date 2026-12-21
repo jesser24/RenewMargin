@@ -10,6 +10,10 @@ from .model import (
 )
 
 _INPUT_LIMIT = 10**MAX_DIGITS
+_OVERRIDE_KEYS = {
+    "failures": "failure_override",
+    "first_attempt": "first_attempt_override",
+}
 
 
 def validate_durations(days: tuple[int, ...], original: int | None = None) -> None:
@@ -72,20 +76,19 @@ class Report:
 
     @property
     def failure_override(self) -> dict[str, int] | None:
-        if self.failures is None:
-            return None
-        return {"original": self.source.failures, "simulated": self.failures}
+        return self.overrides().get("failure_override")
+
+    def _changes(self) -> dict[str, int | str]:
+        """Use the same explicit fields for simulation and provenance."""
+        return {name: value for name in _OVERRIDE_KEYS
+                if (value := getattr(self, name)) is not None}
 
     def overrides(self) -> dict:
         """Record explicit choices, even when they match the original value."""
-        changes = {}
-        if self.failures is not None:
-            changes["failure_override"] = self.failure_override
-        if self.first_attempt is not None:
-            changes["first_attempt_override"] = {
-                "original": self.source.first_attempt, "simulated": self.first_attempt,
-            }
-        return changes
+        return {
+            _OVERRIDE_KEYS[name]: {"original": getattr(self.source, name), "simulated": value}
+            for name, value in self._changes().items()
+        }
 
     def write(self, out: TextIO) -> bool:
         """Return the primary verdict after each write reports its full length.
@@ -94,11 +97,8 @@ class Report:
         """
         if not callable(getattr(out, "write", None)):
             raise TypeError("un flux texte en écriture est nécessaire")
-        base = self.source
-        if self.failures is not None:
-            base = replace(base, failures=self.failures)
-        if self.first_attempt is not None:
-            base = replace(base, first_attempt=self.first_attempt)
+        changes = self._changes()
+        base = replace(self.source, **changes) if changes else self.source
         return _write_reports(base, (base.validity_days, *self.also_days), self, out)
 
 
@@ -240,7 +240,7 @@ def _write_summary(base: Scenario, days: tuple[int, ...], options: Report, out: 
             report["two_thirds"] = asdict(other)
         _emit(out, json.dumps(report, sort_keys=True) + "\n")
     else:
-        label = "Simulation" if options.overrides() else "Fichier"
+        label = "Simulation" if options._changes() else "Fichier"
         _emit(out, _summary_line(label, original) + "\n")
         if other is not None:
             _emit(out, _summary_line("Deux tiers", other) + "\n")
