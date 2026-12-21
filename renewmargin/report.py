@@ -1,6 +1,6 @@
 """Render renewal simulations to any text stream without parsing command-line arguments."""
 
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, fields, replace
 import json
 from typing import TextIO
 
@@ -8,6 +8,8 @@ from .config import MAX_DIGITS
 from .model import (
     Plan, Result, Scenario, Summary, attempts, minimum_validity_days, plan, simulate, summarize,
 )
+
+_INPUT_LIMIT = 10**MAX_DIGITS
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -26,6 +28,12 @@ class Report:
     def __post_init__(self):
         if not isinstance(self.source, Scenario):
             raise TypeError("source doit être un scénario")
+        # A Python caller may have bypassed the bounded JSON reader. Check even
+        # overridden fields before streaming any output, without formatting them.
+        for field in fields(Scenario):
+            value = getattr(self.source, field.name)
+            if type(value) is int and value >= _INPUT_LIMIT:
+                raise ValueError(f"{field.name} — {MAX_DIGITS} chiffres au maximum")
         if type(self.also_days) is not tuple:
             raise TypeError("also_days exige un tuple")
         for flag in (self.json, self.compare, self.attempts, self.plan, self.summary):
@@ -34,7 +42,7 @@ class Report:
         if self.summary and (self.plan or self.attempts):
             raise ValueError("Retirez --summary pour afficher --plan ou --attempts.")
         if self.failures is not None and (
-            type(self.failures) is not int or not 0 <= self.failures < 10**MAX_DIGITS
+            type(self.failures) is not int or not 0 <= self.failures < _INPUT_LIMIT
         ):
             raise ValueError("nombre d’échecs invalide")
         seen = set()
@@ -42,7 +50,7 @@ class Report:
             location = f"--also-days, position {position}"
             if type(day) is not int or day < 1:
                 raise ValueError(f"{location} — indiquez au moins un jour")
-            if day >= 10**MAX_DIGITS:
+            if day >= _INPUT_LIMIT:
                 raise ValueError(f"{location} — {MAX_DIGITS} chiffres au maximum")
             if day == self.source.validity_days:
                 raise ValueError(f"{location} — durée déjà indiquée dans le fichier")

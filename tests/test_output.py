@@ -1,6 +1,7 @@
 """Write a new report only after the whole scenario has been validated."""
 
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import fields, replace
 import errno
 from io import StringIO
 import json
@@ -106,6 +107,20 @@ class OutputTests(unittest.TestCase):
 
     def test_invalid_last_duration_and_invalid_scenario_create_nothing(self):
         source = load_scenario(VALID)
+        for field in fields(source):
+            for value in (10**18, 10**4400):
+                oversized = replace(source, **{field.name: value})
+                with self.subTest(field=field.name, at_limit=value == 10**18), \
+                        self.assertRaisesRegex(ValueError, field.name):
+                    Report(source=oversized, also_days=(90,), json=True, failures=0)
+        # Derived quantities can legitimately exceed the input digit cap.
+        maximum = 10**18 - 1
+        large = replace(source, failures=maximum, interval_hours=maximum)
+        sink = StringIO()
+        self.assertFalse(Report(source=large, json=True, attempts=True).write(sink))
+        data = json.loads(sink.getvalue())
+        self.assertEqual(data["success_hour"], source.first_day * 24 + maximum**2)
+        self.assertEqual(data["attempts"][-1]["number"], maximum + 1)
         for invalid in ({"also_days": (90, 45, 45)}, {"also_days": (64,)},
                         {"also_days": (True,)}, {"also_days": (0,)}, {"also_days": (10**18,)},
                         {"failures": -1}, {"failures": False}, {"failures": 10**18},
