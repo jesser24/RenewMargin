@@ -172,7 +172,8 @@ class PortableTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=self.work) as tmp:
             dest = Path(tmp) / "schéma local.json"
             args = ["--schema", "--json", "--output", dest]
-            for extra in (["--compare"], [ROOT / "examples/late.json"], ["--failures", "2"]):
+            for extra in (["--compare"], [ROOT / "examples/late.json"], ["--failures", "2"],
+                          ["--first-attempt", "two_thirds"]):
                 with self.subTest(extra=extra):
                     conflict = self.run_offline(target, *args, *extra)
                     self.assertEqual(conflict.returncode, 2)
@@ -216,10 +217,39 @@ class PortableTests(unittest.TestCase):
                     self.assertIn("error", json.loads(rejected.stderr))
                     self.assertFalse(dest.exists())
 
+    def check_start_offline(self, target):
+        # A fixed day 43 and two thirds agree at 64 days, but diverge at 45.
+        source = ROOT / "examples/late.json"
+        for rule, days, margins, status in (
+            (43, [43, 43, 43], [384, -72, 1008], 1),
+            ("two_thirds", [43, 30, 60], [384, 240, 600], 0),
+        ):
+            flags = ["--first-attempt", str(rule), "--also-days", "45,90", "--compare"]
+            with self.subTest(rule=rule):
+                full = self.run_offline(target, source, *flags, "--json", "--plan")
+                pipe = self.run_offline(target, "--stdin", *flags, "--json", "--plan",
+                                        data=source.read_bytes())
+                text = self.run_offline(target, source, *flags, "--summary")
+                for run in (full, pipe, text):
+                    self.assertEqual(run.returncode, status, run.stderr)
+                    self.assertFalse(run.stderr)
+                self.assertEqual(full.stdout, pipe.stdout)
+                rows = json.loads(full.stdout)["results"]
+                self.assertEqual([r["first_hour"] for r in rows], [d * 24 for d in days])
+                self.assertEqual([r["margin_hours"] for r in rows], margins)
+                self.assertEqual([r["two_thirds"]["margin_hours"] for r in rows], [384, 240, 600])
+                label = "J+43" if rule == 43 else "deux tiers"
+                lines = text.stdout.decode().splitlines()
+                self.assertEqual(lines[0], f"Départ simulé — {label} | Départ initial — J+60")
+                self.assertTrue(lines[1].startswith("Simulation | "))
+                self.assertIn(f"{min(margins):+d} h pour 45 j", lines[1])
+
     def test_examples_and_schema_run_without_socket_events(self):
         demo = [ROOT / "examples/late.json", "--attempts", "--compare"]
         baseline = None
         for target in (ROOT, self.archive):
+            with self.subTest(target=target.name, mode="start"):
+                self.check_start_offline(target)
             with self.subTest(target=target.name, mode="stdin"):
                 self.check_stdin_offline(target)
             with self.subTest(target=target.name, mode="schema"):
