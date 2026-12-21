@@ -247,6 +247,12 @@ class ReleaseTests(TestCase):
 
     def test_second_run_must_match_exit_and_both_streams(self):
         baseline = example("control", detailed=False)
+        for target, prefix in (("source", []), ("portable", [baseline])):
+            with self.subTest(target=target), patch.object(
+                    gate, "execute", side_effect=[result(0), *prefix, result(1, b"private")]
+            ), self.assertRaisesRegex(gate.CheckError, rf"control \({target}\).*expected exit") as caught:
+                gate.check_examples(gate.ROOT)
+            self.assertNotIn("private", str(caught.exception))
         for label, index in (("source", 2), ("portable", 3)):
             for changed in (result(1, baseline.stdout), result(0, baseline.stdout + b" "),
                             result(0, baseline.stdout, b"warning")):

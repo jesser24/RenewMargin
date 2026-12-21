@@ -281,26 +281,37 @@ def check_failure_summary(count, run):
                  minimum_margin_hours=alternative, worst_validity_days=64)
 
 
-def compare_runs(folder, label, args, validate):
+class Response(NamedTuple):
+    returncode: int
+    stdout: bytes
+    stderr: bytes
+
+
+def compare_runs(folder, label, args, validate, *, payload=b""):
     """Check independent expectations, then compare the two builds and their repeats."""
     commands = {
         "source": ([sys.executable, "-S", "-m", "renewmargin", *args], ROOT),
         "portable": ([sys.executable, "-I", "-S", folder / PORTABLE_PATH, *args], folder),
     }
+    def capture(command, cwd):
+        run = execute(command, cwd, payload=payload)
+        return Response(run.returncode, run.stdout, run.stderr)
+
     first = {}
     for target, (command, cwd) in commands.items():
-        run = execute(command, cwd)
-        validate(run)
-        first[target] = (run.returncode, run.stdout, run.stderr)
+        first[target] = capture(command, cwd)
+        try:
+            validate(first[target])
+        except CheckError as exc:
+            raise CheckError(f"{label} ({target}): {exc}") from None
     if first["source"] != first["portable"]:
         raise CheckError(f"{label}: portable output differs from source")
 
     mode = "JSON" if "--json" in args else "text"
     for target, (command, cwd) in commands.items():
-        repeat = execute(command, cwd)
-        if (repeat.returncode, repeat.stdout, repeat.stderr) != first[target]:
+        if capture(command, cwd) != first[target]:
             raise CheckError(f"{label}: {target} {mode} changed on repeat")
-    return len(commands)
+    return first["source"], len(commands)
 
 
 def check_examples(folder):
@@ -315,14 +326,16 @@ def check_examples(folder):
         for flags in ([], ["--json", "--compare", "--plan", "--attempts"]):
             args = [ROOT / "examples" / f"{name}.json", *flags]
             validate = partial(check_response, name, as_json=bool(flags))
-            repeat_checks += compare_runs(folder, name, args, validate)
+            _, repeats = compare_runs(folder, name, args, validate)
+            repeat_checks += repeats
             comparisons += 1
         if name == "late":
             for count in (2, 3):
                 args = [ROOT / "examples/late.json", "--failures", str(count),
                         "--also-days", "90", "--summary", "--json", "--compare"]
-                repeat_checks += compare_runs(folder, f"late with {count} failures", args,
-                                              partial(check_failure_summary, count))
+                _, repeats = compare_runs(folder, f"late with {count} failures", args,
+                                          partial(check_failure_summary, count))
+                repeat_checks += repeats
                 comparisons += 1
     return comparisons, repeat_checks
 
