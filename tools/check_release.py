@@ -259,26 +259,45 @@ def check_response(name, run, as_json):
         check_report_keys(f"{name} two-thirds", other, primary=False)
 
 
-def check_failure_summary(count, run):
-    """A third daily failure breaks the 64-day schedule but not the 90-day one."""
-    status, accepted, margin, alternative = {2: (0, 2, 48, 456), 3: (1, 1, 24, 432)}[count]
-    label = f"late with {count} failures"
-    if run.returncode != status or run.stderr or not run.stdout:
+class ExpectedSummary(NamedTuple):
+    """Independent expectations for one schedule across all selected lifetimes."""
+
+    accepted: int
+    total: int
+    minimum_margin_hours: int
+    worst_validity_days: int
+
+    @property
+    def passed(self):
+        return self.accepted == self.total
+
+
+def check_summary(label, run, *, primary, alternative, overrides):
+    """Only the primary schedule sets the exit status. Check both verdicts."""
+    if run.returncode != int(not primary.passed) or run.stderr or not run.stdout:
         raise CheckError(f"{label}: incorrect summary exit or streams")
     data = read_report(run.stdout, label)
-    if not isinstance(data, dict) or len(data) != 7:
+    if not isinstance(data, dict) or len(data) != 6 + len(overrides):
         raise CheckError(f"{label}: incorrect summary fields")
-    override = data.get("failure_override")
     other = data.get("two_thirds")
-    if not isinstance(override, dict) or len(override) != 2:
-        raise CheckError(f"{label}: incorrect failure override")
     if not isinstance(other, dict) or len(other) != 5:
         raise CheckError(f"{label}: incorrect alternative summary")
-    check_fields(label, override, original=5, simulated=count)
-    check_fields(label, data, passed=status == 0, accepted=accepted, total=2,
-                 minimum_margin_hours=margin, worst_validity_days=64)
-    check_fields(f"{label} two-thirds", other, passed=True, accepted=2, total=2,
-                 minimum_margin_hours=alternative, worst_validity_days=64)
+    for key, (original, simulated) in overrides.items():
+        change = data.get(key)
+        if not isinstance(change, dict) or len(change) != 2:
+            raise CheckError(f"{label}: incorrect {key}")
+        check_fields(f"{label} {key}", change, original=original, simulated=simulated)
+    check_fields(label, data, passed=primary.passed, **primary._asdict())
+    check_fields(f"{label} two-thirds", other, passed=alternative.passed, **alternative._asdict())
+
+
+def check_failure_summary(count, run):
+    """A third daily failure breaks the 64-day schedule but not the 90-day one."""
+    accepted, margin, alternative = {2: (2, 48, 456), 3: (1, 24, 432)}[count]
+    check_summary(f"late with {count} failures", run,
+                  primary=ExpectedSummary(accepted, 2, margin, 64),
+                  alternative=ExpectedSummary(2, 2, alternative, 64),
+                  overrides={"failure_override": (5, count)})
 
 
 class Response(NamedTuple):

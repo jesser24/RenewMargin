@@ -352,6 +352,13 @@ class ReleaseTests(TestCase):
                                   cwd=gate.ROOT, capture_output=True, timeout=10)
             gate.check_failure_summary(count, summary)
             runs.extend([summary] * 8)
+            for section in (None, "two_thirds", "failure_override"):
+                base = json.loads(summary.stdout)
+                record = base[section] if section else base
+                record["synthetic-private"] = 0
+                with self.subTest(section=section), self.assertRaises(gate.CheckError) as caught:
+                    gate.check_failure_summary(count, result(summary.returncode, json.dumps(base)))
+                self.assertNotIn("synthetic-private", str(caught.exception))
             for altered in (result(1 - summary.returncode, summary.stdout),
                             result(summary.returncode, summary.stdout, b"warning")):
                 with self.assertRaisesRegex(gate.CheckError, "streams"):
