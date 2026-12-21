@@ -1,5 +1,6 @@
 """Offline release check. Send progress to stderr and a JSON summary to stdout."""
 
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -257,6 +258,28 @@ def check_response(name, run, as_json):
         check_report_keys(f"{name} two-thirds", other, primary=False)
 
 
+def compare_runs(folder, label, args, validate):
+    """Check independent expectations, then compare the two builds and their repeats."""
+    commands = {
+        "source": ([sys.executable, "-S", "-m", "renewmargin", *args], ROOT),
+        "portable": ([sys.executable, "-I", "-S", folder / PORTABLE_PATH, *args], folder),
+    }
+    first = {}
+    for target, (command, cwd) in commands.items():
+        run = execute(command, cwd)
+        validate(run)
+        first[target] = (run.returncode, run.stdout, run.stderr)
+    if first["source"] != first["portable"]:
+        raise CheckError(f"{label}: portable output differs from source")
+
+    mode = "JSON" if "--json" in args else "text"
+    for target, (command, cwd) in commands.items():
+        repeat = execute(command, cwd)
+        if (repeat.returncode, repeat.stdout, repeat.stderr) != first[target]:
+            raise CheckError(f"{label}: {target} {mode} changed on repeat")
+    return len(commands)
+
+
 def check_examples(folder):
     for name in EXPECTED:
         if not (ROOT / "examples" / f"{name}.json").is_file():
@@ -264,29 +287,13 @@ def check_examples(folder):
     build = execute([sys.executable, "-I", "-S", ROOT / "tools/build_zipapp.py"], folder)
     if build.returncode:
         raise CheckError("Could not build the portable CLI")
-    app = folder / PORTABLE_PATH
     comparisons = repeat_checks = 0
     for name in EXPECTED:
         for flags in ([], ["--json", "--compare", "--plan", "--attempts"]):
             args = [ROOT / "examples" / f"{name}.json", *flags]
-            commands = {
-                "source": ([sys.executable, "-S", "-m", "renewmargin", *args], ROOT),
-                "portable": ([sys.executable, "-I", "-S", app, *args], folder),
-            }
-            first = {}
-            for label, (command, cwd) in commands.items():
-                run = execute(command, cwd)
-                check_response(name, run, bool(flags))
-                first[label] = (run.returncode, run.stdout, run.stderr)
-            if first["source"] != first["portable"]:
-                raise CheckError(f"{name}: portable output differs from source")
+            validate = partial(check_response, name, as_json=bool(flags))
+            repeat_checks += compare_runs(folder, name, args, validate)
             comparisons += 1
-            for label, (command, cwd) in commands.items():
-                repeat = execute(command, cwd)
-                if (repeat.returncode, repeat.stdout, repeat.stderr) != first[label]:
-                    mode = "JSON" if flags else "text"
-                    raise CheckError(f"{name}: {label} {mode} changed on repeat")
-                repeat_checks += 1
     return comparisons, repeat_checks
 
 

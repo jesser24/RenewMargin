@@ -271,6 +271,10 @@ class ReleaseTests(TestCase):
                 self.assertEqual((source, portable), (again, packaged))
                 self.assertEqual(source.args[1], gate.ROOT)
                 self.assertEqual(portable.args[1], Path(temp))
+                self.assertEqual(source.args[0][:4], [sys.executable, "-S", "-m", "renewmargin"])
+                self.assertEqual(portable.args[0][:4], [sys.executable, "-I", "-S",
+                                                       Path(temp) / gate.PORTABLE_PATH])
+                self.assertEqual(source.args[0][4:], portable.args[0][4:])
                 self.assertEqual("--json" in source.args[0], start == 5)
                 self.assertEqual("--json" in portable.args[0], start == 5)
 
