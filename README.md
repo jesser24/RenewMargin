@@ -255,6 +255,8 @@ python3 -m renewmargin examples/late.json --interval-hours 9 --deployment-hours 
 
 Le premier essai laisse **+48 h** et renvoie **0**. Le second laisse **+47 h** et renvoie **1**. Les deux commandes laissent le fichier intact. Le [guide des rapports](docs/rapports.md#simuler-les-délais-en-heures) montre où retrouver les paramètres initiaux dans le JSON.
 
+Pour tester les six paramètres ensemble, suivez [le cas de déploiement sur trois durées](docs/livraison.md#tester-les-six-paramètres-ensemble). Vous verrez pourquoi un code **0** peut accompagner un refus du calendrier aux deux tiers.
+
 ## Interpréter le calcul
 
 L’émission à J+0 sert d’origine UTC. Chaque jour représente 24 heures. Les tentatives sont espacées régulièrement et le premier succès suit le dernier échec d’un intervalle complet. Avec zéro échec, la première tentative réussit.

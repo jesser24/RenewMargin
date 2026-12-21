@@ -44,6 +44,8 @@ Le contrôle valide le comportement du logiciel. Par exemple, il attend que `lat
 
 Le contrôle transmet à `--stdin` les octets du fichier de référence. Il compare le code de sortie, la sortie standard et la sortie d’erreur, y compris pour le scénario invalide. Un écart de mise en forme suffit à interrompre la vérification.
 
+Le script lit au plus 64 Kio et un octet pour détecter un exemple trop volumineux. Il compare aussi le contenu du fichier avant et après chaque série de commandes. Si le message contient `example changed during file checks` ou `example changed during stdin checks`, examinez les modifications dans `examples/` avec `git diff -- examples/`. Relancez le contrôle depuis une copie propre du dépôt.
+
 | Message dans `error` | Vérification à faire |
 |---|---|
 | `invalid: stdin JSON differs from file` | Comparez les diagnostics JSON sur la sortie d’erreur. Les deux commandes doivent renvoyer **2** et laisser la sortie standard vide. |
@@ -69,6 +71,24 @@ python3 -m renewmargin examples/late.json --failures 3 --also-days 90 --summary 
 Dans le second bilan, `accepted` vaut 1 sur un `total` de 2. Le champ `worst_validity_days` indique 64. Avec un seuil de 48 h, les 24 h restantes sont insuffisantes. Le scénario de 90 jours passe encore. Pour voir la marge de chaque durée, retirez `--summary`.
 
 Le contrôle de livraison vérifie les deux bilans, y compris les valeurs initiale et simulée de `failure_override`. Il vérifie également les huit limites de chaque plan détaillé. Par exemple, avec les cinq échecs du fichier initial, `latest_start_day` vaut 57. En conservant le départ à J+60, `max_failures` vaut 2 et `max_deployment_hours` vaut `null` car, après cinq échecs, même une mise en service immédiate arriverait trop tard.
+
+### Tester les six paramètres ensemble
+
+Une équipe veut conserver 147 h de marge sur des certificats fictifs de 21, 20 et 22 jours. Le premier essai a lieu à J+13 et les deux premiers essais échouent. Avec 9 h entre les essais, le troisième réussit à J+13 à 18 h. Exécutez les deux commandes séparément pour comparer un déploiement de 3 h puis de 4 h.
+
+```sh
+python3 -m renewmargin examples/late.json --validity-days 21 --also-days 20,22 --first-attempt 13 --failures 2 --interval-hours 9 --deployment-hours 3 --minimum-hours 147 --summary --json --compare
+python3 -m renewmargin examples/late.json --validity-days 21 --also-days 20,22 --first-attempt 13 --failures 2 --interval-hours 9 --deployment-hours 4 --minimum-hours 147 --summary --json --compare
+```
+
+| Déploiement | Acceptés à J+13 | Marge minimale | Acceptés aux deux tiers | Marge minimale aux deux tiers | Code |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 3 h | 3/3 | +147 h | 2/3 | +123 h | 0 |
+| 4 h | 2/3 | +146 h | 0/3 | +122 h | 1 |
+
+Dans les deux bilans, `worst_validity_days` vaut 20. Sur 20 jours, le départ à J+13 laisse 168 h avant expiration. Après les 18 h de tentatives et 3 h de déploiement, il reste exactement 147 h. Une heure de plus fait échouer ce calendrier.
+
+Pour 20 jours, le départ aux deux tiers tombe à J+14. Il coûte 24 h de marge par rapport à J+13. La première commande renvoie **0** car les trois durées passent à J+13. Lisez aussi `two_thirds.passed` avant d’adopter cette autre règle. Le contrôle de livraison vérifie les deux verdicts et les valeurs initiales et simulées des six paramètres.
 
 ### Retrouver la tentative signalée
 

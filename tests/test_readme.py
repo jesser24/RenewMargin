@@ -409,6 +409,24 @@ class ReadmeTests(unittest.TestCase):
 
     def check_delivery_summary_table(self):
         guide = PAGES["docs/livraison.md"]
+        for delay, code in ((3, 0), (4, 1)):
+            args = ["examples/late.json", "--validity-days", "21", "--also-days", "20,22",
+                    "--first-attempt", "13", "--failures", "2", "--interval-hours", "9",
+                    "--deployment-hours", str(delay), "--minimum-hours", "147",
+                    "--summary", "--json", "--compare"]
+            with self.subTest(deployment=delay):
+                self.assertIn("python3 -m renewmargin " + " ".join(args), guide)
+                run = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args],
+                                     cwd=ROOT, timeout=10, capture_output=True)
+                self.assertEqual(run.returncode, code, run.stderr)
+                data = json.loads(run.stdout)
+                cells = [f"{delay} h"]
+                for stats in (data, data["two_thirds"]):
+                    self.assertEqual(stats["worst_validity_days"], 20)
+                    cells.extend([f"{stats['accepted']}/{stats['total']}",
+                                  f"{stats['minimum_margin_hours']:+d} h"])
+                self.assertIn("| " + " | ".join([*cells, str(code)]) + " |", guide)
+
         for count, code in ((2, 0), (3, 1)):
             args = ["examples/late.json", "--failures", str(count), "--also-days", "90",
                     "--summary", "--json", "--compare"]
