@@ -209,7 +209,39 @@ class OutputTests(unittest.TestCase):
         self.assertEqual(sink.getvalue(), self.file.read_text(encoding="utf-8"))
         self.assertIn("Émission", self.file.read_text(encoding="utf-8"))
 
-    def test_close_failure_overrides_verdict(self):
+    def check_short_writes(self):
+        """Interrupt every chunk, including a separator or the final JSON delimiter."""
+        class Capture(StringIO):
+            def __init__(self, fail_at=None):
+                super().__init__()
+                self.fail_at = fail_at
+                self.calls = 0
+
+            def write(self, text):
+                self.calls += 1
+                return super().write(text[:-1] if self.calls == self.fail_at else text)
+
+        for scenario in (VALID, LATE):
+            for machine in (False, True):
+                for days in ((), (90, 45)):
+                    for summary in (False, True):
+                        report = Report(source=load_scenario(scenario), failures=5,
+                                        json=machine, compare=True, also_days=days,
+                                        summary=summary, plan=not summary, attempts=not summary)
+                        complete = Capture()
+                        self.assertIs(report.write(complete), scenario == VALID)
+                        self.assertGreater(complete.calls, 0)
+                        for position in range(1, complete.calls + 1):
+                            with self.subTest(report=report, position=position):
+                                sink = Capture(position)
+                                with self.assertRaises(OSError):
+                                    report.write(sink)
+                                self.assertEqual(sink.calls, position)
+                                self.assertTrue(complete.getvalue().startswith(sink.getvalue()))
+                                self.assertLess(sink.tell(), complete.tell())
+
+    def test_write_and_close_failures_override_verdict(self):
+        self.check_short_writes()
         for count in (0, 1, None, False, -1, 99999):
             with self.subTest(count=count), redirect_stdout(StringIO()) as stream, \
                     redirect_stderr(StringIO()) as err, patch.object(stream, "write", return_value=count) as write:

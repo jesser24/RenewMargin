@@ -126,9 +126,11 @@ def main(argv=None) -> int:
             passed = report.write(sys.stdout)
             # A buffered stream can accept every write and fail only at flush.
             sys.stdout.flush()
-    except OSError as exc:
+    except (OSError, UnicodeEncodeError) as exc:
         message = "Écriture du rapport impossible"
-        if exc.errno == errno.ENOSPC:
+        if isinstance(exc, UnicodeEncodeError):
+            message += " — utilisez un flux texte UTF-8"
+        elif exc.errno == errno.ENOSPC:
             message += " — espace insuffisant"
         elif exc.errno == errno.ENAMETOOLONG:
             message += " — raccourcissez le chemin de destination"

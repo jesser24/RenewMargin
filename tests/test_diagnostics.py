@@ -104,9 +104,16 @@ class DiagnosticsTests(unittest.TestCase):
 
     def test_output_failure_preserves_caller_stream_and_redacts_os_details(self):
         from contextlib import redirect_stderr, redirect_stdout
-        from io import StringIO
+        from io import BytesIO, StringIO, TextIOWrapper
         from unittest.mock import patch
         from renewmargin.__main__ import main
+
+        with TextIOWrapper(BytesIO(), encoding="ascii") as out, \
+                redirect_stdout(out), redirect_stderr(StringIO()) as err:
+            self.assertEqual(main([str(ROOT / VALID)]), 3)
+            self.assertFalse(out.closed)
+            self.assertIn("UTF-8", err.getvalue())
+            self.assertEqual(len(err.getvalue().splitlines()), 1)
 
         for method in ("write", "flush"):
             out, err = StringIO(), StringIO()
