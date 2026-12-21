@@ -422,6 +422,7 @@ class PortableTests(unittest.TestCase):
                         self.assertEqual(rows[0]["margin_hours"], margin)
 
     def test_invalid_sources_preserve_previous_build_and_hide_source_text(self):
+        self.check_failed_writes()
         partial = self.work / "partial"
         tools = partial / "tools"
         tools.mkdir(parents=True)
@@ -456,6 +457,36 @@ class PortableTests(unittest.TestCase):
                 self.assertNotIn(b"partial", run.stderr)
                 self.assertEqual(old.read_bytes(), self.archive.read_bytes())
                 self.assertEqual(list(dist.iterdir()), [old])
+
+    def check_failed_writes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "renewmargin.pyz"
+            target.write_bytes(b"previous build")
+            for mode in ("short", "truncated", "modified", "appended"):
+                def faulty_temp(**kwargs):
+                    temp = tempfile.NamedTemporaryFile(**kwargs)
+                    write = temp.write
+
+                    def faulty_write(content):
+                        if mode == "short":
+                            return write(content[:-1])
+                        if mode == "truncated":
+                            write(content[:-1])
+                        elif mode == "modified":
+                            write(b"!" + content[1:])
+                        else:
+                            write(content + b"!")
+                        return len(content)
+
+                    temp.write = faulty_write
+                    return temp
+
+                with self.subTest(mode=mode), patch.object(build_zipapp, "DESTINATION", target), \
+                        patch.object(build_zipapp, "NamedTemporaryFile", faulty_temp):
+                    with self.assertRaises(OSError):
+                        build_zipapp.build()
+                    self.assertEqual(target.read_bytes(), b"previous build")
+                    self.assertEqual(list(target.parent.iterdir()), [target])
 
     def test_source_and_archive_report_the_same_output_failure(self):
         import os

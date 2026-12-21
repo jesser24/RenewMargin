@@ -8,6 +8,7 @@ from zipfile import ZipFile, ZipInfo
 
 
 ROOT = Path(__file__).resolve().parents[1]
+DESTINATION = Path("dist") / "renewmargin.pyz"
 MODULES = ("__init__.py", "__main__.py", "config.py", "model.py", "report.py")
 LAUNCHER = b'import runpy\nrunpy.run_module("renewmargin", run_name="__main__")\n'
 
@@ -34,9 +35,17 @@ def archive_bytes() -> bytes:
     return buffer.getvalue()
 
 
+def matches(path: Path, expected: bytes) -> bool:
+    """Compare without importing the archive or reading unbounded trailing data."""
+    if not path.is_file():
+        return False
+    with path.open("rb") as stream:
+        return stream.read(len(expected) + 1) == expected
+
+
 def build() -> Path:
     content = archive_bytes()
-    destination = Path("dist") / "renewmargin.pyz"
+    destination = DESTINATION
     destination.parent.mkdir(exist_ok=True)
     # Write beside the target, then replace it only after the ZIP is complete.
     temp = NamedTemporaryFile(dir=destination.parent, delete=False)
@@ -45,6 +54,8 @@ def build() -> Path:
         with temp:
             if temp.write(content) != len(content):
                 raise OSError("incomplete archive write")
+        if not matches(path, content):
+            raise OSError("archive readback failed")
         path.replace(destination)
     finally:
         path.unlink(missing_ok=True)
