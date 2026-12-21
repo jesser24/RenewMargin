@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from .config import MAX_DIGITS, load_scenario
+from .config import MAX_DIGITS, load_scenario, read_scenario
 from .report import Report, write_schema
 
 
@@ -52,7 +52,7 @@ class _Parser(argparse.ArgumentParser):
 
     def error(self, message=None):
         # argparse may include user-supplied values in its localized messages.
-        self.fail("Indiquez un seul fichier de scénario. Consultez --help pour les options.")
+        self.fail("Indiquez un fichier de scénario ou utilisez --stdin. Consultez --help pour les options.")
 
     def parse_command(self, argv):
         try:
@@ -65,15 +65,18 @@ class _Parser(argparse.ArgumentParser):
                 self.fail("--failures attend un nombre d’échecs, par exemple 2.")
             if option == "--output":
                 self.fail("--output attend le nom d’un nouveau fichier.")
-            if option in ("--json", "--compare", "--plan", "--attempts", "--summary", "--schema"):
+            if option in ("--json", "--compare", "--plan", "--attempts", "--summary", "--schema", "--stdin"):
                 self.fail(f"L’option {option} ne prend aucune valeur.")
             self.error()
         if extra:
             self.fail("Argument en trop ou option inconnue. Consultez --help.")
         if args.schema:
-            if (args.scenario is not None or args.compare or args.plan or args.attempts
+            if (args.scenario is not None or args.stdin or args.compare or args.plan or args.attempts
                     or args.summary or args.also_days or args.failures):
                 self.fail("Utilisez --schema sans scénario ni option de simulation.")
+        elif args.stdin:
+            if args.scenario is not None:
+                self.fail("Utilisez --stdin sans nom de fichier de scénario.")
         elif args.scenario is None:
             self.error()
         if args.summary and (args.plan or args.attempts):
@@ -90,7 +93,9 @@ def main(argv=None) -> int:
     # After the option terminator a file can literally be named --json.
     options = argv[:argv.index("--")] if "--" in argv else argv
     parser = _Parser(json_errors="--json" in options)
-    parser.add_argument("scenario", nargs="?", type=Path, help="fichier JSON local sauf avec --schema")
+    parser.add_argument("scenario", nargs="?", type=Path, help="fichier JSON local sauf avec --stdin ou --schema")
+    parser.add_argument("--stdin", action="store_true",
+                        help="lire un scénario JSON UTF-8 sur l’entrée standard jusqu’à la fin du flux")
     parser.add_argument("--schema", action="store_true",
                         help="exporter le schéma JSON des scénarios sans lancer de simulation")
     parser.add_argument("--json", action="store_true", help="sortie JSON")
@@ -113,8 +118,14 @@ def main(argv=None) -> int:
         if args.schema:
             write = write_schema
         else:
-            # Validate the complete file first so an override cannot hide an invalid value.
-            base = load_scenario(args.scenario)
+            # Validate the whole document so an override cannot hide an invalid value.
+            if args.stdin:
+                stream = getattr(sys.stdin, "buffer", None)
+                if stream is None:
+                    raise ValueError("entrée standard indisponible")
+                base = read_scenario(stream)
+            else:
+                base = load_scenario(args.scenario)
             report = Report(
                 source=base, failures=_unsigned(args.failures[0], "--failures") if args.failures else None,
                 also_days=_validities(args.also_days), json=args.json, compare=args.compare,

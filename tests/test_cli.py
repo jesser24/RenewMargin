@@ -37,6 +37,13 @@ class CommandTests(unittest.TestCase):
                     self.assertEqual(run.returncode, status)
                     self.assertEqual((run.returncode, run.stdout, run.stderr),
                                      (again.returncode, again.stdout, again.stderr))
+                    piped = subprocess.run(
+                        [sys.executable, "-S", "-X", "utf8", "-m", "renewmargin", "--stdin", *flags],
+                        input=(ROOT / "examples" / f"{name}.json").read_bytes(),
+                        cwd=ROOT, timeout=10, capture_output=True,
+                    )
+                    self.assertEqual((piped.returncode, piped.stdout, piped.stderr),
+                                     (run.returncode, run.stdout, run.stderr))
                     if status == 2:
                         self.assertEqual(run.stdout, b"")
                         self.assertIn(b"deployment_hours", run.stderr)

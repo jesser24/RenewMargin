@@ -49,6 +49,7 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertEqual(run.returncode, 0)
         self.assertIn(b"--also-days", run.stdout)
         self.assertIn(b"--schema", run.stdout)
+        self.assertIn(b"--stdin", run.stdout)
         self.assertFalse(run.stderr)
         exported = cli("--schema")
         self.assertEqual(exported.returncode, 0, exported.stderr)
@@ -170,6 +171,9 @@ class DiagnosticsTests(unittest.TestCase):
 
     def test_french_suggestions_distinguish_syntax_errors(self):
         for args, hint in (
+            (["--stdin", VALID], "--stdin"),
+            (["--stdin", "--schema"], "--schema"),
+            (["--stdin=yes"], "--stdin"),
             (["--schema", VALID], "--schema"),
             (["--schema=yes"], "--schema"),
             (["--schema", "--summary"], "--schema"),
