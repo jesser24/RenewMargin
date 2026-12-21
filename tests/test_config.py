@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 import tempfile
@@ -114,7 +115,8 @@ class ConfigTests(unittest.TestCase):
 
         # Simulate a regular file replaced by a device before open().
         from unittest.mock import patch
-        with patch.object(Path, "is_file", return_value=True), \
+        self.path.write_bytes(b"{}")
+        with patch.object(Path, "stat", return_value=self.path.stat()), \
                 patch("renewmargin.config.read_scenario") as decode, \
                 self.assertRaisesRegex(ValueError, "non ordinaire"):
             load_scenario(Path(os.devnull))
@@ -137,6 +139,15 @@ class ConfigTests(unittest.TestCase):
                 self.assertRaisesRegex(ValueError, "accès refusé") as failure:
             load_scenario(self.path)
         self.assertNotIn("synthetic-path", str(failure.exception))
+        for number, hint in ((errno.ENOENT, "introuvable"), (errno.ENOTDIR, "pas un dossier"),
+                             (errno.ENAMETOOLONG, "trop long"), (errno.ELOOP, "liens symboliques"),
+                             (errno.EIO, "lecture"), (errno.EACCES, "accès refusé")):
+            error = OSError(number, "synthetic-path")
+            for target in ("pathlib.Path.stat", "renewmargin.config.os.open"):
+                with self.subTest(target=target, number=number), patch(target, side_effect=error), \
+                        self.assertRaisesRegex(ValueError, hint) as failure:
+                    load_scenario(self.path)
+                self.assertNotIn("synthetic-path", str(failure.exception))
         for error in (denied, ValueError("synthetic-path")):
             stream = BytesIO()
             with patch.object(stream, "read", side_effect=error):

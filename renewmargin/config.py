@@ -1,5 +1,6 @@
 """Decode one small, unambiguous JSON object."""
 
+import errno
 import io
 import json
 import os
@@ -59,22 +60,30 @@ def _integer(raw):
 
 
 def _open_input(path: str, flags: int) -> int:
-    # A FIFO substituted after is_file() must not wait for a writer on POSIX.
+    # A FIFO substituted after stat() must not wait for a writer on POSIX.
     return os.open(path, flags | getattr(os, "O_NONBLOCK", 0))
 
 
 def load_scenario(path: Path) -> Scenario:
     try:
-        if not path.is_file():
-            raise ValueError("fichier local introuvable ou non ordinaire")
+        if not stat.S_ISREG(path.stat().st_mode):
+            raise ValueError("fichier de scénario non ordinaire")
         with io.open(path, "rb", opener=_open_input) as stream:
             # The name may now refer to another object. Check the actual handle.
             if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
                 raise ValueError("fichier de scénario non ordinaire")
             return read_scenario(stream)
+    except FileNotFoundError:
+        raise ValueError("fichier de scénario introuvable") from None
+    except NotADirectoryError:
+        raise ValueError("un élément du chemin du scénario n’est pas un dossier") from None
     except PermissionError:
         raise ValueError("accès refusé au fichier du scénario") from None
-    except OSError:
+    except OSError as exc:
+        if exc.errno == errno.ENAMETOOLONG:
+            raise ValueError("chemin du scénario trop long") from None
+        if exc.errno == errno.ELOOP:
+            raise ValueError("trop de liens symboliques dans le chemin du scénario") from None
         raise ValueError("lecture du fichier du scénario impossible") from None
 
 
