@@ -153,6 +153,13 @@ class DiagnosticsTests(unittest.TestCase):
         for args, hint in (
             ([], "fichier"),
             ([VALID, "--also-days"], "--also-days"),
+            ([VALID, "--failures"], "--failures"),
+            ([VALID, "--failures", "2", "--failures=0"], "--failures"),
+            ([VALID, "--failures", "-1"], "--failures"),
+            ([VALID, "--failures="], "--failures"),
+            ([VALID, "--failures=2.0"], "--failures"),
+            ([VALID, "--failures", "9" * 19], "18 chiffres"),
+            ([VALID, "--failures", "０"], "--failures"),
             ([VALID, "--compare=yes"], "--compare"),
             ([VALID, "--summary=yes"], "--summary"),
             ([VALID, "--summary", "--plan"], "--summary"),

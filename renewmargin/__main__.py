@@ -109,6 +109,8 @@ def _render(case: Scenario, options: argparse.Namespace) -> str:
     if options.json:
         report = _json_summary(case, result, options)
         report["scenario"] = asdict(case)
+        if options.failure_override:
+            report["failure_override"] = options.failure_override
         if options.compare:
             report["two_thirds"] = _json_summary(alternative, other, options)
             report["gain_hours"] = gain
@@ -136,17 +138,23 @@ def _write_summary(base: Scenario, days: list[int], options: argparse.Namespace,
         other = summarize(replace(base, validity_days=d, first_attempt="two_thirds") for d in days)
     if options.json:
         report = asdict(original)
+        if options.failure_override:
+            report["failure_override"] = options.failure_override
         if other is not None:
             report["two_thirds"] = asdict(other)
         print(json.dumps(report, sort_keys=True), file=out)
     else:
-        print(_summary_line("Fichier", original), file=out)
+        label = "Simulation" if options.failure_override else "Fichier"
+        print(_summary_line(label, original), file=out)
         if other is not None:
             print(_summary_line("Deux tiers", other), file=out)
     return original.passed
 
 
 def _write_reports(base: Scenario, days: list[int], options: argparse.Namespace, out: TextIO) -> bool:
+    if options.failure_override and not options.json:
+        print(f"Échecs simulés — {base.failures} | Valeur du fichier — "
+              f"{options.failure_override['original']}", file=out)
     if options.summary:
         return _write_summary(base, days, options, out)
     if len(days) == 1:
@@ -231,6 +239,8 @@ class _Parser(argparse.ArgumentParser):
             option = exc.argument_name
             if option == "--also-days":
                 self.fail("--also-days attend une liste de durées, par exemple 64,45.")
+            if option == "--failures":
+                self.fail("--failures attend un nombre d’échecs, par exemple 2.")
             if option == "--output":
                 self.fail("--output attend le nom d’un nouveau fichier.")
             if option in ("--json", "--compare", "--plan", "--attempts", "--summary"):
@@ -240,6 +250,8 @@ class _Parser(argparse.ArgumentParser):
             self.fail("Argument en trop ou option inconnue. Consultez --help.")
         if args.summary and (args.plan or args.attempts):
             self.fail("Retirez --summary pour afficher --plan ou --attempts.")
+        if args.failures is not None and len(args.failures) != 1:
+            self.fail("Indiquez --failures une seule fois.")
         if args.output is not None and (len(args.output) != 1 or not args.output[0]):
             self.fail("Indiquez un seul nom de fichier non vide avec --output.")
         return args
@@ -262,11 +274,19 @@ def main(argv=None) -> int:
                         help="montrer la marge si chaque essai réussissait (8 lignes maximum)")
     parser.add_argument("--also-days", metavar="JOURS", action="append",
                         help="tester aussi d’autres durées en jours, par exemple 64,45")
+    parser.add_argument("--failures", metavar="N", action="append",
+                        help="simuler N échecs au lieu de la valeur du fichier, sans le modifier")
     parser.add_argument("--output", metavar="FICHIER", action="append",
                         help="enregistrer le rapport UTF-8 dans un nouveau fichier")
     args = parser.parse_command(argv)
     try:
         base = load_scenario(args.scenario)
+        # Validate the complete file first so an override cannot hide an invalid value.
+        args.failure_override = None
+        if args.failures is not None:
+            failures = _unsigned(args.failures[0], "--failures")
+            args.failure_override = {"original": base.failures, "simulated": failures}
+            base = replace(base, failures=failures)
         days = _validities(base, args.also_days)
     except (ValueError, OSError) as exc:
         error = str(exc)

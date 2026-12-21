@@ -238,6 +238,23 @@ runpy.run_module("renewmargin", run_name="__main__")
         self.assertTrue(all(r["two_thirds"]["passed"] for r in rows))
 
     def test_attempts_are_opt_in_and_keep_the_original_verdict(self):
+        baseline = (ROOT / "examples/late.json").read_bytes()
+        for count, margin, status in ((0, 96, 0), (2, 48, 0), (3, 24, 1), (5, -24, 1)):
+            with self.subTest(failures=count):
+                run = invoke("late", "--failures", str(count), "--compare", "--attempts",
+                             "--plan", "--json")
+                self.assertEqual(run.returncode, status, run.stderr)
+                report = json.loads(run.stdout)
+                self.assertEqual(report["failure_override"], {"original": 5, "simulated": count})
+                self.assertEqual(report["scenario"]["failures"], count)
+                self.assertEqual(report["margin_hours"], margin)
+                self.assertEqual(report["two_thirds"]["margin_hours"], margin + 408)
+                self.assertEqual(report["plan"]["shortfall_hours"], max(0, 48 - margin))
+                for entry in (report, report["two_thirds"]):
+                    self.assertEqual(len(entry["attempts"]), count + 1)
+                    self.assertTrue(entry["attempts"][-1]["succeeded"])
+        self.assertEqual((ROOT / "examples/late.json").read_bytes(), baseline)
+        self.assertNotIn("failure_override", json.loads(invoke("late", "--json").stdout))
         normal = invoke("late", "--compare", "--json")
         detailed = invoke("late", "--compare", "--json", "--attempts")
         self.assertEqual(normal.returncode, 1)
