@@ -4,11 +4,38 @@ import json
 from dataclasses import fields
 from pathlib import Path
 
-from .model import Scenario
+from .model import Scenario, minimum_input
 
 MAX_BYTES = 65536
 MAX_DIGITS = 18
 FIELDS = frozenset(field.name for field in fields(Scenario))
+
+
+def scenario_schema() -> dict:
+    """Return a fresh, self-contained JSON Schema for decoded scenario objects."""
+    descriptions = {
+        "validity_days": "Durée de validité en jours.",
+        "first_attempt": "Jour du premier essai depuis J+0 ou deux tiers arrondis au jour supérieur.",
+        "failures": "Nombre d’échecs avant le premier succès.",
+        "interval_hours": "Intervalle entre deux tentatives en heures.",
+        "deployment_hours": "Durée de mise en service après le succès en heures.",
+        "minimum_hours": "Marge exigée en heures. Le déploiement doit toujours précéder l’échéance.",
+    }
+    properties = {}
+    for field in fields(Scenario):
+        name = field.name
+        rule = {"type": "integer", "minimum": minimum_input(name), "maximum": 10**MAX_DIGITS - 1}
+        if name == "first_attempt":
+            rule = {"oneOf": [rule, {"const": "two_thirds"}]}
+        properties[name] = {"description": descriptions[name], **rule}
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Scénario de renouvellement TLS pour RenewMargin",
+        "type": "object",
+        "additionalProperties": False,
+        "required": list(properties),
+        "properties": properties,
+    }
 
 
 def _unique_pairs(pairs):

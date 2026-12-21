@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from renewmargin.config import load_scenario
+from renewmargin.config import load_scenario, scenario_schema
 
 
 class ConfigTests(unittest.TestCase):
@@ -28,7 +28,30 @@ class ConfigTests(unittest.TestCase):
                 with self.subTest(field=key, value=value), self.assertRaises(ValueError):
                     self.decode(json.dumps({**self.data, key: value}).encode())
 
-    def test_zero_duration_or_interval(self):
+    def test_schema_and_reader_enforce_the_same_integer_bounds(self):
+        schema = scenario_schema()
+        self.assertEqual(schema["type"], "object")
+        self.assertCountEqual(schema["required"], self.data)
+        self.assertCountEqual(schema["properties"], self.data)
+        self.assertIs(schema["additionalProperties"], False)
+        for key, rule in schema["properties"].items():
+            with self.subTest(field=key):
+                self.assertTrue(rule["description"])
+                if key == "first_attempt":
+                    rule, relative = rule["oneOf"]
+                    self.assertEqual(relative, {"const": "two_thirds"})
+                lower = int(key in ("validity_days", "interval_hours"))
+                self.assertEqual(rule["minimum"], lower)
+                self.assertEqual(rule["maximum"], 10**18 - 1)
+                self.assertEqual(rule["type"], "integer")
+                for value in (lower, rule["maximum"]):
+                    case = self.decode(json.dumps(self.data | {key: value}).encode())
+                    self.assertEqual(getattr(case, key), value)
+                for value in (lower - 1, rule["maximum"] + 1):
+                    with self.assertRaises(ValueError):
+                        self.decode(json.dumps(self.data | {key: value}).encode())
+        schema["properties"].clear()
+        self.assertCountEqual(scenario_schema()["properties"], self.data)
         for key in ("validity_days", "interval_hours"):
             with self.assertRaisesRegex(ValueError, key):
                 self.decode(json.dumps({**self.data, key: 0}).encode())

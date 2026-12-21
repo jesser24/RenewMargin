@@ -4,6 +4,11 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 
+def minimum_input(name: str) -> int:
+    """Lower bound for an integer scenario field."""
+    return 1 if name in ("validity_days", "interval_hours") else 0
+
+
 @dataclass(frozen=True)
 class Scenario:
     validity_days: int
@@ -38,7 +43,7 @@ class Scenario:
         for name, value in vars(self).items():
             if name == "first_attempt" and value == "two_thirds":
                 continue
-            minimum = 1 if name in ("validity_days", "interval_hours") else 0
+            minimum = minimum_input(name)
             # bool is an int subclass, but JSON true cannot stand for one hour.
             if type(value) is not int or value < minimum:
                 hint = ' ou "two_thirds"' if name == "first_attempt" else ""
