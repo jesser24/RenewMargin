@@ -29,8 +29,8 @@ Un contrôle réussi renvoie le code **0** et écrit un objet JSON sur la sortie
 | Champ | Valeur attendue | Ce que le script vérifie |
 |---|---:|---|
 | `examples` | 8 | Scénarios de référence, y compris l’entrée invalide |
-| `comparisons` | 18 | Accord entre le module et l’archive pour les huit scénarios dans les deux formats et pour deux bilans JSON avec `--failures` |
-| `repeat_checks` | 36 | Résultat inchangé à la seconde exécution de chacune des 18 commandes avec le module puis avec l’archive |
+| `comparisons` | 36 | Huit scénarios dans les deux formats et deux bilans avec `--failures`, sur fichier puis avec `--stdin` |
+| `repeat_checks` | 72 | Résultat inchangé à la seconde exécution de chacune des 36 commandes avec le module puis avec l’archive |
 
 Chaque module de la liste `REQUIRED_MODULES` doit avoir exécuté au moins un test. Le contrôle refuse les tests ignorés, les échecs attendus et les totaux incohérents. Par exemple, si le message signale `No tests ran in: test_model`, vérifiez que `tests/test_model.py` est présent et contient des tests reconnus par `unittest`. Des tests supplémentaires dans un autre fichier ne compensent pas un module manquant. Les scénarios qui doivent être refusés font l’objet de tests ordinaires qui vérifient explicitement le code de refus.
 

@@ -268,8 +268,13 @@ class ReleaseTests(TestCase):
         data = result(2, err=b'{"error":"deployment_hours exige un entier >= 0"}\n')
         changed = result(2, err=data.stderr.replace(b":", b": "))
         with patch.object(gate, "EXPECTED", {"invalid": (2, None)}), patch.object(
-                gate, "execute", side_effect=[result(0), *[text] * 4, data, data, data, changed]
+                gate, "execute", side_effect=[result(0), *[text] * 8, data, data, data, changed]
         ), self.assertRaisesRegex(gate.CheckError, "invalid: portable JSON changed"):
+            gate.check_examples(gate.ROOT)
+        # A stable difference shared by both launchers still breaks file/pipe parity.
+        with patch.object(gate, "EXPECTED", {"invalid": (2, None)}), patch.object(
+                gate, "execute", side_effect=[result(0), *[text] * 8, *[data] * 4, *[changed] * 4]
+        ), self.assertRaisesRegex(gate.CheckError, "invalid: stdin JSON differs"):
             gate.check_examples(gate.ROOT)
 
     def test_replays_same_commands_from_same_directories(self):
@@ -278,9 +283,10 @@ class ReleaseTests(TestCase):
         data = example("control")
         with tempfile.TemporaryDirectory() as temp, patch.object(
                 gate, "EXPECTED", {"control": (0, 600)}
-        ), patch.object(gate, "execute", side_effect=[result(0)] + [text] * 4 + [data] * 4) as run:
-            self.assertEqual(gate.check_examples(Path(temp)), (2, 4))
-            for start in (1, 5):
+        ), patch.object(gate, "execute", side_effect=[result(0)] + [text] * 8 + [data] * 8) as run:
+            self.assertEqual(gate.check_examples(Path(temp)), (4, 8))
+            fixture = gate.ROOT / "examples/control.json"
+            for start in (1, 5, 9, 13):
                 source, portable, again, packaged = run.call_args_list[start:start + 4]
                 self.assertEqual((source, portable), (again, packaged))
                 self.assertEqual(source.args[1], gate.ROOT)
@@ -289,19 +295,22 @@ class ReleaseTests(TestCase):
                 self.assertEqual(portable.args[0][:4], [sys.executable, "-I", "-S",
                                                        Path(temp) / gate.PORTABLE_PATH])
                 self.assertEqual(source.args[0][4:], portable.args[0][4:])
-                self.assertEqual("--json" in source.args[0], start == 5)
-                self.assertEqual("--json" in portable.args[0], start == 5)
+                self.assertEqual("--json" in source.args[0], start >= 9)
+                piped = start in (5, 13)
+                self.assertEqual(source.args[0][4], "--stdin" if piped else fixture)
+                for call in (source, portable):
+                    self.assertEqual(call.kwargs["payload"], fixture.read_bytes() if piped else b"")
 
     def check_summary_replays(self):
         text, detail = example("late", detailed=False), example("late")
-        runs = [result(0)] + [text] * 4 + [detail] * 4
+        runs = [result(0)] + [text] * 8 + [detail] * 8
         for count in (2, 3):
             args = ["examples/late.json", "--failures", str(count), "--also-days", "90",
                     "--summary", "--json", "--compare"]
             summary = run_command([sys.executable, "-S", "-m", "renewmargin", *args],
                                   cwd=gate.ROOT, capture_output=True, timeout=10)
             gate.check_failure_summary(count, summary)
-            runs.extend([summary] * 4)
+            runs.extend([summary] * 8)
             for altered in (result(1 - summary.returncode, summary.stdout),
                             result(summary.returncode, summary.stdout, b"warning")):
                 with self.assertRaisesRegex(gate.CheckError, "streams"):
@@ -320,9 +329,9 @@ class ReleaseTests(TestCase):
                     record[key] = old
         with patch.object(gate, "EXPECTED", {"late": (1, -24)}), patch.object(
                 gate, "execute", side_effect=runs) as replay:
-            self.assertEqual(gate.check_examples(gate.ROOT), (4, 8))
-            for i, count in ((9, "2"), (13, "3")):
-                for call in replay.call_args_list[i:i+4]:
+            self.assertEqual(gate.check_examples(gate.ROOT), (8, 16))
+            for i, count in ((17, "2"), (25, "3")):
+                for call in replay.call_args_list[i:i+8]:
                     self.assertEqual(call.args[0][-7:], ["--failures", count, "--also-days", "90",
                                                          "--summary", "--json", "--compare"])
 

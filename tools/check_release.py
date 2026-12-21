@@ -314,6 +314,22 @@ def compare_runs(folder, label, args, validate, *, payload=b""):
     return first["source"], len(commands)
 
 
+def compare_inputs(folder, label, args, validate):
+    """Use the verified file response as the byte-level reference for stdin."""
+    reference, repeats = compare_runs(folder, label, args, validate)
+    path, *flags = args
+    with path.open("rb") as stream:
+        payload = stream.read(65537)
+    if len(payload) > 65536:
+        raise CheckError(f"{label}: example too large")
+    piped, extra = compare_runs(folder, f"{label} stdin", ["--stdin", *flags],
+                                validate, payload=payload)
+    if piped != reference:
+        mode = "JSON" if "--json" in flags else "text"
+        raise CheckError(f"{label}: stdin {mode} differs from file")
+    return 2, repeats + extra
+
+
 def check_examples(folder):
     for name in EXPECTED:
         if not (ROOT / "examples" / f"{name}.json").is_file():
@@ -326,17 +342,17 @@ def check_examples(folder):
         for flags in ([], ["--json", "--compare", "--plan", "--attempts"]):
             args = [ROOT / "examples" / f"{name}.json", *flags]
             validate = partial(check_response, name, as_json=bool(flags))
-            _, repeats = compare_runs(folder, name, args, validate)
+            checked, repeats = compare_inputs(folder, name, args, validate)
             repeat_checks += repeats
-            comparisons += 1
+            comparisons += checked
         if name == "late":
             for count in (2, 3):
                 args = [ROOT / "examples/late.json", "--failures", str(count),
                         "--also-days", "90", "--summary", "--json", "--compare"]
-                _, repeats = compare_runs(folder, f"late with {count} failures", args,
-                                          partial(check_failure_summary, count))
+                checked, repeats = compare_inputs(folder, f"late with {count} failures", args,
+                                                  partial(check_failure_summary, count))
                 repeat_checks += repeats
-                comparisons += 1
+                comparisons += checked
     return comparisons, repeat_checks
 
 
