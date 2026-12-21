@@ -1,6 +1,6 @@
 # RenewMargin
 
-Combien de temps reste-t-il pour déployer un certificat TLS si cinq tentatives de renouvellement échouent ? RenewMargin simule un calendrier à partir d’un fichier JSON local. Le code de sortie permet de refuser un calendrier trop serré en intégration continue.
+Combien de temps reste-t-il pour déployer un certificat TLS si cinq tentatives de renouvellement échouent ? RenewMargin simule un calendrier à partir d’un scénario JSON fourni dans un fichier local ou sur l’entrée standard. Le code de sortie permet de refuser un calendrier trop serré en intégration continue.
 
 Pour une validité de 64 jours et une tentative quotidienne dès J+60, cinq échecs repoussent le déploiement à J+65. En avançant la première tentative à J+43, le même incident laisse 16 jours de marge.
 
@@ -34,6 +34,16 @@ py -3 -m renewmargin examples/adjusted.json
 ```
 
 La suite doit afficher `OK`. La dernière ligne de l’exemple doit indiquer `OK | Marge +384 h | Seuil 48 h`. Une erreur `No module named renewmargin` indique généralement que le terminal se trouve hors de la racine du projet.
+
+### Lire un scénario depuis un script
+
+Si un script produit déjà le scénario JSON, utilisez `--stdin` pour éviter un fichier temporaire. Sous Linux ou macOS, vous pouvez reproduire cette lecture avec le fichier de démonstration.
+
+```sh
+python3 -m renewmargin --stdin --summary --json < examples/adjusted.json
+```
+
+Le résultat contient `"passed": true` et `"minimum_margin_hours": 384`. Le [guide des rapports](docs/rapports.md#lire-un-flux-json) donne la commande PowerShell et explique comment terminer le flux.
 
 ### Si Python ne trouve pas le module en environnement isolé
 

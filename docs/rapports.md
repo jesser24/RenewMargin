@@ -2,6 +2,26 @@
 
 Depuis la racine du [projet](../README.md), exécutez les commandes ci-dessous. Sous PowerShell, remplacez `python3` par `py -3`.
 
+## Lire un flux JSON
+
+Avec `--stdin`, la commande lit un seul scénario sur l’entrée standard. Envoyez un objet JSON en UTF-8 de 64 Kio au maximum, espaces et éventuelle marque d’ordre des octets compris. Le programme qui envoie les données doit fermer son côté du canal après le dernier octet. Un simple saut de ligne laisse la commande en attente si le canal reste ouvert.
+
+Sous Linux ou macOS, comparez les deux calendriers sur 64 et 90 jours avec trois échecs simulés.
+
+```sh
+python3 -m renewmargin --stdin --failures 3 --also-days 90 --summary --compare --json < examples/late.json
+```
+
+Sous PowerShell, utilisez le même exemple avec le lanceur Python.
+
+```powershell
+Get-Content -Raw -Encoding UTF8 examples/late.json | py -3 -m renewmargin --stdin --failures 3 --also-days 90 --summary --compare --json
+```
+
+Le code **1** est attendu. Le calendrier de départ respecte le seuil de 48 h sur une des deux durées. Sa marge minimale atteint 24 h. Le départ aux deux tiers respecte le seuil sur les deux durées et laisse au minimum 432 h. Le champ `failure_override` conserve les cinq échecs du scénario et les trois retenus pour la simulation.
+
+Choisissez une seule source. Associer `--stdin` à un nom de fichier ou à `--schema` provoque le code **2**. Une entrée vide, deux objets successifs ou un scénario trop grand provoquent aussi le code **2**, sans création du fichier demandé par `--output`. Faites un appel par scénario. Pour comparer plusieurs validités du même scénario, gardez `--also-days`.
+
 ## Exporter le schéma JSON
 
 Utilisez le [schéma fourni](scenario.schema.json) pour aider votre éditeur à repérer un champ manquant, une erreur de nom ou un intervalle nul. Pour en obtenir une copie locale depuis le module, choisissez un nom disponible et lancez la commande suivante.

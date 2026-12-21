@@ -55,6 +55,15 @@ class ReadmeTests(unittest.TestCase):
         )
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn(run.stdout.splitlines()[-1], README)
+        self.assertIn("python3 -m renewmargin --stdin --summary --json < examples/adjusted.json", README)
+        piped = subprocess.run(
+            [sys.executable, "-S", "-m", "renewmargin", "--stdin", "--summary", "--json"],
+            cwd=ROOT, timeout=10, capture_output=True, input=(ROOT / "examples/adjusted.json").read_bytes(),
+        )
+        self.assertEqual(piped.returncode, 0, piped.stderr)
+        summary = json.loads(piped.stdout)
+        self.assertIs(summary["passed"], True)
+        self.assertEqual(summary["minimum_margin_hours"], 384)
 
     def test_walkthrough_changes_one_parameter_at_a_time(self):
         for failures, expected_status in ((2, 0), (3, 1)):
@@ -279,6 +288,17 @@ class ReadmeTests(unittest.TestCase):
         self.assertIn("`" + " ".join(map(str, values)) + "`", README)
         self.assertEqual(data["failure_override"], {"original": 5, "simulated": 3})
         self.assertEqual(scenario.failures, 5)
+        args = ["--stdin", "--failures", "3", "--also-days", "90", "--summary", "--compare", "--json"]
+        command = "-m renewmargin " + " ".join(args)
+        self.assertIn("python3 " + command + " < examples/late.json", REPORTS)
+        self.assertIn("Get-Content -Raw -Encoding UTF8 examples/late.json | py -3 " + command, REPORTS)
+        piped = subprocess.run(
+            [sys.executable, "-S", *command.split()], cwd=ROOT, timeout=10,
+            capture_output=True, input=(ROOT / "examples/late.json").read_bytes(),
+        )
+        self.assertEqual(piped.returncode, 1, piped.stderr)
+        self.assertFalse(piped.stderr)
+        self.assertEqual(json.loads(piped.stdout), data)
         self.assertIn('Path("bilan.json").open("x", encoding="utf-8")', REPORTS)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bilan.json"
