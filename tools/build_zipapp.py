@@ -1,5 +1,6 @@
 """Produce a portable, deterministic Python archive in the current directory."""
 
+from io import BytesIO
 from pathlib import Path
 import sys
 from tempfile import NamedTemporaryFile
@@ -19,21 +20,31 @@ def entry(name: str) -> ZipInfo:
     return info
 
 
+def archive_bytes() -> bytes:
+    """Compile the exact bytes packaged and finish the ZIP before touching dist/."""
+    buffer = BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        # ZipInfo uses a fixed date. Stored entries avoid compression differences.
+        archive.writestr(entry("__main__.py"), LAUNCHER)
+        for name in MODULES:
+            member = f"renewmargin/{name}"
+            source = (ROOT / member).read_text(encoding="utf-8").encode("utf-8")
+            compile(source, member, "exec")
+            archive.writestr(entry(member), source)
+    return buffer.getvalue()
+
+
 def build() -> Path:
+    content = archive_bytes()
     destination = Path("dist") / "renewmargin.pyz"
     destination.parent.mkdir(exist_ok=True)
     # Write beside the target, then replace it only after the ZIP is complete.
     temp = NamedTemporaryFile(dir=destination.parent, delete=False)
     path = Path(temp.name)
     try:
-        with temp, ZipFile(temp, "w") as archive:
-            # ZipInfo uses a fixed date. Stored entries avoid compression differences.
-            archive.writestr(entry("__main__.py"), LAUNCHER)
-            for name in MODULES:
-                member = f"renewmargin/{name}"
-                source = (ROOT / member).read_text(encoding="utf-8")
-                compile(source, member, "exec")
-                archive.writestr(entry(member), source.encode("utf-8"))
+        with temp:
+            if temp.write(content) != len(content):
+                raise OSError("incomplete archive write")
         path.replace(destination)
     finally:
         path.unlink(missing_ok=True)

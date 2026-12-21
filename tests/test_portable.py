@@ -32,6 +32,7 @@ class PortableTests(unittest.TestCase):
                        timeout=10, check=True, capture_output=True)
 
     def test_only_runtime_files(self):
+        self.assertEqual(build_zipapp.archive_bytes(), self.archive.read_bytes())
         with ZipFile(self.archive) as app:
             self.assertIsNone(app.testzip())
             self.assertCountEqual(app.namelist(), [
@@ -426,13 +427,20 @@ class PortableTests(unittest.TestCase):
         tools.mkdir(parents=True)
         (tools / BUILDER.name).write_bytes(BUILDER.read_bytes())
         dist = partial / "dist"
+        # Invalid inputs should leave a first-time user's workspace untouched.
+        with patch.object(build_zipapp, "ROOT", partial), patch.object(
+                build_zipapp, "NamedTemporaryFile") as temporary, self.assertRaises(FileNotFoundError):
+            build_zipapp.build()
+        temporary.assert_not_called()
+        self.assertFalse(dist.exists())
         dist.mkdir()
         old = dist / "renewmargin.pyz"
         old.write_bytes(self.archive.read_bytes())
         sources = partial / "renewmargin"
         sources.mkdir()
         for content, hint in ((None, b"source files"), (b"synthetic_private =", b"syntax"),
-                              (b"synthetic_private\xff", b"UTF-8")):
+                              (b"synthetic_private\xff", b"UTF-8"),
+                              (b"# coding: synthetic_private\n", b"syntax")):
             with self.subTest(content=content):
                 if content is not None:
                     (sources / "__init__.py").write_bytes(content)
