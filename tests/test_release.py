@@ -278,6 +278,7 @@ class ReleaseTests(TestCase):
             gate.check_examples(gate.ROOT)
 
     def test_replays_same_commands_from_same_directories(self):
+        self.check_fixture_integrity()
         self.check_summary_replays()
         schema = self.check_schema_export()
         text = example("control", detailed=False)
@@ -305,6 +306,29 @@ class ReleaseTests(TestCase):
                 self.assertEqual(source.args[0][4], "--stdin" if piped else fixture)
                 for call in (source, portable):
                     self.assertEqual(call.kwargs["payload"], fixture.read_bytes() if piped else b"")
+
+    def check_fixture_integrity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "synthetic.json"
+            original = b"{}".ljust(65536)
+            path.write_bytes(original + b" ")
+            with patch.object(gate, "compare_runs") as run, self.assertRaisesRegex(
+                    gate.CheckError, "example too large"):
+                gate.compare_inputs(Path(tmp), "case", [path], None)
+            run.assert_not_called()
+            for stage in ("file", "stdin"):
+                path.write_bytes(original)
+
+                def rewrite(folder, label, args, validate, *, payload=b""):
+                    if args[0] == "--stdin":
+                        self.assertEqual(payload, original)
+                    if (args[0] == "--stdin") == (stage == "stdin"):
+                        path.write_bytes(original[:-1] + b"\n")
+                    return gate.Response(0, b"ok", b""), 2
+
+                with self.subTest(stage=stage), patch.object(gate, "compare_runs", rewrite), \
+                        self.assertRaisesRegex(gate.CheckError, f"changed during {stage}"):
+                    gate.compare_inputs(Path(tmp), "case", [path], None)
 
     def check_schema_export(self):
         raw = (gate.ROOT / "docs/scenario.schema.json").read_bytes()

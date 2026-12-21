@@ -314,16 +314,26 @@ def compare_runs(folder, label, args, validate, *, payload=b""):
     return first["source"], len(commands)
 
 
-def compare_inputs(folder, label, args, validate):
-    """Use the verified file response as the byte-level reference for stdin."""
-    reference, repeats = compare_runs(folder, label, args, validate)
-    path, *flags = args
+def read_fixture(path, label):
+    """Keep the original input bounded even when a fixture has been replaced."""
     with path.open("rb") as stream:
         payload = stream.read(65537)
     if len(payload) > 65536:
         raise CheckError(f"{label}: example too large")
+    return payload
+
+
+def compare_inputs(folder, label, args, validate):
+    """Replay the original fixture bytes and reject modifications by either launcher."""
+    path, *flags = args
+    payload = read_fixture(path, label)
+    reference, repeats = compare_runs(folder, label, args, validate)
+    if read_fixture(path, label) != payload:
+        raise CheckError(f"{label}: example changed during file checks")
     piped, extra = compare_runs(folder, f"{label} stdin", ["--stdin", *flags],
                                 validate, payload=payload)
+    if read_fixture(path, label) != payload:
+        raise CheckError(f"{label}: example changed during stdin checks")
     if piped != reference:
         mode = "JSON" if "--json" in flags else "text"
         raise CheckError(f"{label}: stdin {mode} differs from file")
