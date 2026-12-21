@@ -48,7 +48,13 @@ class DiagnosticsTests(unittest.TestCase):
         run = cli("--json", "--help")
         self.assertEqual(run.returncode, 0)
         self.assertIn(b"--also-days", run.stdout)
+        self.assertIn(b"--schema", run.stdout)
         self.assertFalse(run.stderr)
+        exported = cli("--schema")
+        self.assertEqual(exported.returncode, 0, exported.stderr)
+        self.assertFalse(exported.stderr)
+        self.assertEqual(json.loads(exported.stdout)["type"], "object")
+        self.assertEqual(cli("--schema", "--json").stdout, exported.stdout)
 
     def test_double_dash_ends_option_parsing(self):
         run = cli(VALID, "--", "--json")
@@ -164,6 +170,14 @@ class DiagnosticsTests(unittest.TestCase):
 
     def test_french_suggestions_distinguish_syntax_errors(self):
         for args, hint in (
+            (["--schema", VALID], "--schema"),
+            (["--schema=yes"], "--schema"),
+            (["--schema", "--summary"], "--schema"),
+            (["--schema", "--failures", "0"], "--schema"),
+            (["--schema", "--also-days", "45"], "--schema"),
+            (["--schema", "--plan"], "--schema"),
+            (["--schema", "--attempts"], "--schema"),
+            (["--schema", "--compare"], "--schema"),
             ([], "fichier"),
             ([VALID, "--also-days"], "--also-days"),
             ([VALID, "--failures"], "--failures"),

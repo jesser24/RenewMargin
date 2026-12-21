@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from .config import MAX_DIGITS, load_scenario
-from .report import Report
+from .report import Report, write_schema
 
 
 OUTPUT_ERROR = 3
@@ -65,11 +65,17 @@ class _Parser(argparse.ArgumentParser):
                 self.fail("--failures attend un nombre d’échecs, par exemple 2.")
             if option == "--output":
                 self.fail("--output attend le nom d’un nouveau fichier.")
-            if option in ("--json", "--compare", "--plan", "--attempts", "--summary"):
+            if option in ("--json", "--compare", "--plan", "--attempts", "--summary", "--schema"):
                 self.fail(f"L’option {option} ne prend aucune valeur.")
             self.error()
         if extra:
             self.fail("Argument en trop ou option inconnue. Consultez --help.")
+        if args.schema:
+            if (args.scenario is not None or args.compare or args.plan or args.attempts
+                    or args.summary or args.also_days or args.failures):
+                self.fail("Utilisez --schema sans scénario ni option de simulation.")
+        elif args.scenario is None:
+            self.error()
         if args.summary and (args.plan or args.attempts):
             self.fail("Retirez --summary pour afficher --plan ou --attempts.")
         if args.failures is not None and len(args.failures) != 1:
@@ -84,7 +90,9 @@ def main(argv=None) -> int:
     # After the option terminator a file can literally be named --json.
     options = argv[:argv.index("--")] if "--" in argv else argv
     parser = _Parser(json_errors="--json" in options)
-    parser.add_argument("scenario", type=Path, help="fichier JSON local")
+    parser.add_argument("scenario", nargs="?", type=Path, help="fichier JSON local sauf avec --schema")
+    parser.add_argument("--schema", action="store_true",
+                        help="exporter le schéma JSON des scénarios sans lancer de simulation")
     parser.add_argument("--json", action="store_true", help="sortie JSON")
     parser.add_argument("--summary", action="store_true",
                         help="résumer les verdicts et la marge minimale, sans --plan ni --attempts")
@@ -99,16 +107,20 @@ def main(argv=None) -> int:
     parser.add_argument("--failures", metavar="N", action="append",
                         help="simuler N échecs au lieu de la valeur du fichier, sans le modifier")
     parser.add_argument("--output", metavar="FICHIER", action="append",
-                        help="enregistrer le rapport UTF-8 dans un nouveau fichier")
+                        help="enregistrer le rapport ou le schéma en UTF-8 dans un nouveau fichier")
     args = parser.parse_command(argv)
     try:
-        base = load_scenario(args.scenario)
-        # Validate the complete file first so an override cannot hide an invalid value.
-        report = Report(
-            source=base, failures=_unsigned(args.failures[0], "--failures") if args.failures else None,
-            also_days=_validities(args.also_days), json=args.json, compare=args.compare,
-            attempts=args.attempts, plan=args.plan, summary=args.summary,
-        )
+        if args.schema:
+            write = write_schema
+        else:
+            # Validate the complete file first so an override cannot hide an invalid value.
+            base = load_scenario(args.scenario)
+            report = Report(
+                source=base, failures=_unsigned(args.failures[0], "--failures") if args.failures else None,
+                also_days=_validities(args.also_days), json=args.json, compare=args.compare,
+                attempts=args.attempts, plan=args.plan, summary=args.summary,
+            )
+            write = report.write
     except (ValueError, OSError) as exc:
         error = str(exc)
         print(json.dumps({"error": error}) if args.json else f"Entrée invalide — {error}",
@@ -119,15 +131,15 @@ def main(argv=None) -> int:
         if args.output:
             # Exclusive creation after all validation. Never check existence then truncate.
             with open(args.output[0], "x", encoding="utf-8") as out:
-                passed = report.write(out)
+                passed = write(out)
         else:
             if sys.stdout is None or getattr(sys.stdout, "closed", False):
                 raise OSError(errno.EBADF, "stdout unavailable")
-            passed = report.write(sys.stdout)
+            passed = write(sys.stdout)
             # A buffered stream can accept every write and fail only at flush.
             sys.stdout.flush()
     except (OSError, UnicodeEncodeError) as exc:
-        message = "Écriture du rapport impossible"
+        message = "Écriture du schéma impossible" if args.schema else "Écriture du rapport impossible"
         if isinstance(exc, UnicodeEncodeError):
             message += " — utilisez un flux texte UTF-8"
         elif exc.errno == errno.ENOSPC:

@@ -4,7 +4,7 @@ from dataclasses import asdict, dataclass, fields, replace
 import json
 from typing import TextIO
 
-from .config import MAX_DIGITS
+from .config import MAX_DIGITS, scenario_schema
 from .model import (
     Plan, Result, Scenario, Summary, attempts, minimum_validity_days, plan, simulate, summarize,
 )
@@ -80,6 +80,12 @@ def _emit(out: TextIO, text: str) -> None:
     written = out.write(text)
     if type(written) is not int or written != len(text):
         raise OSError("écriture incomplète du rapport")
+
+
+def write_schema(out: TextIO) -> bool:
+    """Write the editor schema. A successful export never evaluates a schedule."""
+    _emit(out, json.dumps(scenario_schema(), ensure_ascii=False, indent=2) + "\n")
+    return True
 
 
 def _when(hour: int) -> str:
