@@ -198,6 +198,27 @@ class PortableTests(unittest.TestCase):
         flags = ["--json", "--compare", "--also-days", "90", "--failures", "3"]
         with tempfile.TemporaryDirectory(dir=self.work) as tmp:
             dest = Path(tmp) / "rapport.json"
+            for delay, expected in ((3, 0), (4, 1)):
+                timing = ["--interval-hours", "9", "--deployment-hours", str(delay)]
+                report = self.run_offline(target, "--stdin", *timing, "--json", "--summary",
+                                          "--output", dest, data=document)
+                self.assertEqual(report.returncode, expected, report.stderr)
+                self.assertFalse(report.stdout or report.stderr)
+                saved = json.loads(dest.read_bytes())
+                self.assertEqual(saved["minimum_margin_hours"], 51 - delay)
+                self.assertEqual(saved["deployment_hours_override"]["simulated"], delay)
+                dest.unlink()
+                text = self.run_offline(target, source, *timing, "--summary")
+                self.assertEqual(text.returncode, expected, text.stderr)
+                self.assertIn(f"Déploiement simulé — {delay} h", text.stdout.decode())
+                self.assertIn("Intervalle simulé — 9 h", text.stdout.decode())
+            # A valid override must never conceal an invalid original field.
+            invalid_source = (ROOT / "examples/invalid.json").read_bytes()
+            rejected = self.run_offline(target, "--stdin", "--deployment-hours", "0", "--json",
+                                        "--output", dest, data=invalid_source)
+            self.assertEqual(rejected.returncode, 2)
+            self.assertIn("deployment_hours", json.loads(rejected.stderr)["error"])
+            self.assertFalse(dest.exists())
             for mode in (["--summary"], ["--plan", "--attempts"]):
                 with self.subTest(mode=mode):
                     reference = self.run_offline(target, source, *flags, *mode)

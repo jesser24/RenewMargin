@@ -106,20 +106,27 @@ class OutputTests(unittest.TestCase):
     def check_combined_overrides(self):
         """Check each simulation against a temporary copy with those inputs."""
         edited = self.folder / "copy.json"
-        variants = [(n, None) for n in (0, 2, 3, 5, 19, 20)]
-        variants.extend([(0, 0), (3, 59), (5, "two_thirds"), (2, 10**18 - 1)])
+        variants = [{"failures": n} for n in (0, 2, 3, 5, 19, 20)]
+        variants.extend([
+            {"failures": 0, "first_attempt": 0},
+            {"failures": 3, "first_attempt": 59},
+            {"failures": 5, "first_attempt": "two_thirds"},
+            {"failures": 2, "first_attempt": 10**18 - 1},
+            {"interval_hours": 9}, {"deployment_hours": 0},
+            {"interval_hours": 9, "deployment_hours": 3},
+            {"first_attempt": "two_thirds", "failures": 7, "interval_hours": 11, "deployment_hours": 4},
+            {"first_attempt": 0, "failures": 0, "interval_hours": 10**18 - 1, "deployment_hours": 0},
+        ])
         for name in ("late", "adjusted", "below", "expiry"):
             source = ROOT / "examples" / f"{name}.json"
             original = json.loads(source.read_bytes())
-            for count, start in variants:
-                changes = {"failures": count}
-                overrides = ["--failures", str(count)]
-                if start is not None:
-                    changes["first_attempt"] = start
-                    overrides.extend(["--first-attempt", str(start)])
+            for changes in variants:
+                overrides = []
+                for field, value in changes.items():
+                    overrides.extend(["--" + field.replace("_", "-"), str(value)])
                 edited.write_text(json.dumps(original | changes), encoding="utf-8")
                 for flags in (["--summary"], ["--plan", "--attempts"]):
-                    with self.subTest(name=name, failures=count, start=start, flags=flags):
+                    with self.subTest(name=name, changes=changes, flags=flags):
                         options = ["--json", "--compare", "--also-days", "90,45", *flags]
                         with redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
                             expected = main([str(edited), *options])
@@ -128,23 +135,20 @@ class OutputTests(unittest.TestCase):
                         self.assertEqual(err.getvalue(), "")
                         self.assertIn(expected, (0, 1))
                         self.assertEqual(actual, expected)
-                        report = Report(source=load_scenario(source), failures=count, first_attempt=start,
+                        report = Report(source=load_scenario(source), **changes,
                                         json=True, compare=True, also_days=(90, 45),
                                         summary="--summary" in flags, plan="--plan" in flags,
                                         attempts="--attempts" in flags)
                         sink = StringIO()
                         self.assertIs(report.write(sink), expected == 0)
                         self.assertEqual(sink.getvalue(), self.file.read_text(encoding="utf-8"))
-                        self.assertEqual(report.source.failures, original["failures"])
-                        self.assertEqual(report.source.first_attempt, original["first_attempt"])
+                        self.assertEqual(vars(report.source), original)
                         saved = json.loads(self.file.read_bytes())
                         self.file.unlink()
                         for item in saved.get("results", [saved]):
-                            self.assertEqual(item.pop("failure_override"),
-                                             {"original": original["failures"], "simulated": count})
-                            if start is not None:
-                                self.assertEqual(item.pop("first_attempt_override"),
-                                                 {"original": original["first_attempt"], "simulated": start})
+                            for field, value in changes.items():
+                                key = "failure_override" if field == "failures" else field + "_override"
+                                self.assertEqual(item.pop(key), {"original": original[field], "simulated": value})
                         self.assertEqual(saved, json.loads(out.getvalue()))
             self.assertEqual(json.loads(source.read_bytes()), original)
 
