@@ -40,6 +40,24 @@ Le contrôle refuse les champs JSON répétés, y compris dans les plans et les 
 
 Le contrôle valide le comportement du logiciel. Par exemple, il attend que `late.json` soit refusé avec 24 heures de retard. Pour valider le calendrier de votre équipe, ajoutez ensuite une étape distincte qui exécute `python3 -m renewmargin mon-scenario.json --json` avec votre fichier de paramètres.
 
+### Identifier la durée qui fait échouer le contrôle
+
+Le calendrier démarre à J+60 pour deux certificats fictifs de 64 et 90 jours. Chaque échec retarde le déploiement de 24 h. Exécutez les deux commandes séparément pour observer le changement de verdict.
+
+```sh
+python3 -m renewmargin examples/late.json --failures 2 --also-days 90 --summary --json --compare
+python3 -m renewmargin examples/late.json --failures 3 --also-days 90 --summary --json --compare
+```
+
+| Échecs | Durées acceptées | Durée la plus critique | Marge minimale | Marge minimale aux deux tiers | Code |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 2/2 | 64 j | +48 h | +456 h | 0 |
+| 3 | 1/2 | 64 j | +24 h | +432 h | 1 |
+
+Dans le second bilan, `accepted` vaut 1 sur un `total` de 2. Le champ `worst_validity_days` indique 64. Avec un seuil de 48 h, les 24 h restantes sont insuffisantes. Le scénario de 90 jours passe encore. Pour voir la marge de chaque durée, retirez `--summary`.
+
+Le contrôle de livraison vérifie les deux bilans, y compris les valeurs initiale et simulée de `failure_override`. Il vérifie également les huit limites de chaque plan détaillé. Par exemple, avec les cinq échecs du fichier initial, `latest_start_day` vaut 57. En conservant le départ à J+60, `max_failures` vaut 2 et `max_deployment_hours` vaut `null` car, après cinq échecs, même une mise en service immédiate arriverait trop tard.
+
 ### Retrouver la tentative signalée
 
 Si le contrôle signale `late attempt 3: incorrect would_pass`, rejouez le scénario en affichant les deux calendriers.

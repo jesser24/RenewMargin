@@ -99,6 +99,7 @@ class ReadmeTests(unittest.TestCase):
                     self.assertIn(f"{margin:+d} h", README)
 
     def test_json_guide_matches_each_documented_field(self):
+        self.check_delivery_summary_table()
         args = ["examples/late.json", "--failures", "2", "--json", "--attempts"]
         self.assertIn("python3 -m renewmargin " + " ".join(args), REPORTS)
         override = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args],
@@ -239,6 +240,22 @@ class ReadmeTests(unittest.TestCase):
                 self.assertIn(f"Bilan — {accepted}/3", run.stdout)
                 if name == "adjusted":
                     self.assertIn(run.stdout.splitlines()[-1], README)
+
+    def check_delivery_summary_table(self):
+        guide = PAGES["docs/livraison.md"]
+        for count, code in ((2, 0), (3, 1)):
+            args = ["examples/late.json", "--failures", str(count), "--also-days", "90",
+                    "--summary", "--json", "--compare"]
+            with self.subTest(failures=count):
+                self.assertIn("python3 -m renewmargin " + " ".join(args), guide)
+                run = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args],
+                                     cwd=ROOT, timeout=10, capture_output=True)
+                self.assertEqual(run.returncode, code, run.stderr)
+                data = json.loads(run.stdout)
+                row = (f"| {count} | {data['accepted']}/{data['total']} | "
+                       f"{data['worst_validity_days']} j | {data['minimum_margin_hours']:+d} h | "
+                       f"{data['two_thirds']['minimum_margin_hours']:+d} h | {code} |")
+                self.assertIn(row, guide)
 
     def test_new_report_example(self):
         args = ["examples/adjusted.json", "--also-days", "90,45", "--plan", "--json"]

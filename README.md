@@ -99,6 +99,8 @@ python3 -m renewmargin examples/late.json --failures 3 --summary --compare
 
 Deux échecs laissent exactement les 48 h exigées. Le troisième fait échouer le contrôle du départ à J+60. Le rapport affiche le nombre simulé et la valeur du fichier. Retirez `--failures` pour retrouver le scénario initial. En intégration continue, gardez aussi un contrôle du fichier sans cette option.
 
+Pour vérifier si un incident affecte toutes les durées, ajoutez `--also-days 90`. Le [guide de livraison](docs/livraison.md) montre comment repérer le calendrier qui échoue dans le bilan JSON.
+
 ### Repérer la marge la plus faible
 
 Pour tester le même incident sur 90, 64 et 45 jours, partez du fichier de 90 jours et ajoutez les deux autres durées. L’option `--summary` affiche une ligne par règle de départ.
