@@ -111,7 +111,7 @@ def execute(command, cwd):
                           env=child_environment())
 
 
-def check_plan(label, report, expected_limits, margin, deadlines):
+def check_plan(label, report, expected_limits, margin, deadlines, start, failures):
     interval, minimum_days = expected_limits
     limits = report.get("plan")
     if (not isinstance(limits, dict) or "max_interval_hours" not in limits
@@ -125,10 +125,16 @@ def check_plan(label, report, expected_limits, margin, deadlines):
     if (type(limits.get("min_validity_days")) is not int
             or limits["min_validity_days"] != minimum_days):
         raise CheckError(f"{label}: incorrect minimum validity")
-    for field, expected in zip(("latest_success_hour", "latest_deployment_hour"),
-                               deadlines, strict=True):
-        if type(limits.get(field)) is not int or limits[field] != expected:
-            raise CheckError(f"{label}: incorrect {field}")
+    success, deployed = deadlines
+    # The reference cases use daily retries. Enumerate feasible days independently
+    # of the simulator's budget arithmetic, including a success at the cutoff.
+    days = range(success // 24 + 1)
+    last_start = max((d for d in days if (d + failures) * 24 <= success), default=None)
+    tolerated = max((n for n in days if (start + n) * 24 <= success), default=None)
+    available = deployed - (start + failures) * 24
+    check_fields(label, limits, latest_success_hour=success, latest_deployment_hour=deployed,
+                 latest_start_day=last_start, max_failures=tolerated,
+                 max_deployment_hours=available if available >= 0 else None)
 
 
 def check_fields(label, report, **fields):
@@ -222,9 +228,10 @@ def check_response(name, run, as_json):
                 or data["gain_hours"] != other_margin - margin):
             raise CheckError(f"{name}: incorrect two-thirds comparison")
         deadlines = EXPECTED_DEADLINES[name]
-        check_plan(name, data, limits, margin, deadlines)
-        check_plan(f"{name} two-thirds", other, other_limits, other_margin, deadlines)
         calendar = CALENDARS[name]
+        check_plan(name, data, limits, margin, deadlines, calendar.first, calendar.failures)
+        check_plan(f"{name} two-thirds", other, other_limits, other_margin, deadlines,
+                   calendar.alternative, calendar.failures)
         check_scenario(name, data, calendar)
         check_timeline(name, data, calendar, calendar.first, margin)
         check_timeline(f"{name} two-thirds", other, calendar, calendar.alternative, other_margin)

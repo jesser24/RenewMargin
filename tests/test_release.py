@@ -103,6 +103,20 @@ class ReleaseTests(TestCase):
                             gate.check_response("late", result(1, json.dumps(data)), True)
 
     def check_plan_and_comparison_mutations(self, valid):
+        for name in ("late", "boundary", "below"):
+            sample = valid if name == "late" else example(name)
+            for alternative in (False, True):
+                for field in ("latest_start_day", "max_failures", "max_deployment_hours"):
+                    for value in ("missing", False, 999, 0.0):
+                        data = json.loads(sample.stdout)
+                        plan = (data["two_thirds"] if alternative else data)["plan"]
+                        if value == "missing":
+                            del plan[field]
+                        else:
+                            plan[field] = value
+                        with self.subTest(case=name, alternative=alternative, field=field, value=value):
+                            with self.assertRaisesRegex(gate.CheckError, field):
+                                gate.check_response(name, result(sample.returncode, json.dumps(data)), True)
         for field in (b'"passed"', b'"min_validity_days"'):
             raw = valid.stdout.replace(field, field + b': null, ' + field)
             with self.subTest(field=field), self.assertRaisesRegex(gate.CheckError, "duplicate"):
