@@ -18,6 +18,7 @@ _OVERRIDE_KEYS = {
     "deployment_hours": "deployment_hours_override",
     "minimum_hours": "minimum_hours_override",
 }
+SIMULATION_FIELDS = tuple(_OVERRIDE_KEYS)
 
 
 def validate_overrides(changes: dict[str, int | str]) -> None:

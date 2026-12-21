@@ -35,7 +35,8 @@ class DiagnosticsTests(unittest.TestCase):
 
         for args in (["--also-days", "0"], ["--also-days", "45,045"],
                      ["--also-days", "7,"], ["--failures", "1.5"], ["--first-attempt", "2/3"],
-                     ["--interval-hours", "0"], ["--deployment-hours", "-1"]):
+                     ["--interval-hours", "0"], ["--deployment-hours", "-1"],
+                     ["--minimum-hours", "-1"], ["--minimum-hours", "9" * 19]):
             with self.subTest(args=args), TextIOWrapper(BytesIO(b"unread")) as source, \
                     patch.object(sys, "stdin", source), redirect_stderr(StringIO()) as err, \
                     redirect_stdout(StringIO()) as out:
@@ -231,6 +232,12 @@ class DiagnosticsTests(unittest.TestCase):
             (["--schema", "--first-attempt", "0"], "--schema"),
             (["--schema", "--interval-hours", "1"], "--schema"),
             (["--schema", "--deployment-hours", "0"], "--schema"),
+            (["--schema", "--minimum-hours", "0"], "--schema"),
+            ([VALID, "--minimum-hours"], "--minimum-hours"),
+            ([VALID, "--minimum-hours=0", "--minimum-hours", "1"], "--minimum-hours"),
+            ([VALID, "--minimum-hours=1.5"], "--minimum-hours"),
+            ([VALID, "--minimum-hours", "9" * 19], "18 chiffres"),
+            ([VALID, "--minimum-hours", "０"], "--minimum-hours"),
             ([VALID, "--interval-hours"], "--interval-hours"),
             ([VALID, "--deployment-hours"], "--deployment-hours"),
             ([VALID, "--interval-hours=0"], "--interval-hours"),

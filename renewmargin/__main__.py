@@ -8,11 +8,10 @@ import sys
 from pathlib import Path
 
 from .config import MAX_DIGITS, load_scenario, read_scenario
-from .report import Report, validate_durations, validate_overrides, write_schema
+from .report import SIMULATION_FIELDS, Report, validate_durations, validate_overrides, write_schema
 
 
 OUTPUT_ERROR = 3
-SIMULATION_FIELDS = ("failures", "first_attempt", "interval_hours", "deployment_hours")
 
 
 def _diagnose(message: str, as_json: bool, *, prefix: str = "") -> None:
@@ -106,7 +105,7 @@ class _Parser(argparse.ArgumentParser):
                 self.fail("--failures attend un nombre d’échecs, par exemple 2.")
             if option == "--first-attempt":
                 self.fail("--first-attempt attend un jour ou two_thirds.")
-            if option in ("--interval-hours", "--deployment-hours"):
+            if option in ("--interval-hours", "--deployment-hours", "--minimum-hours"):
                 self.fail(f"{option} attend une durée en heures entières.")
             if option == "--output":
                 self.fail("--output attend le nom d’un nouveau fichier.")
@@ -164,6 +163,8 @@ def main(argv=None) -> int:
                         help="simuler un intervalle entre tentatives (au moins 1 h)")
     parser.add_argument("--deployment-hours", metavar="H", action="append",
                         help="simuler un délai de déploiement (0 h ou plus)")
+    parser.add_argument("--minimum-hours", metavar="H", action="append",
+                        help="simuler une marge minimale (0 h ou plus) en exigeant un déploiement avant expiration")
     parser.add_argument("--output", metavar="FICHIER", action="append",
                         help="enregistrer le rapport ou le schéma en UTF-8 dans un nouveau fichier")
     args = parser.parse_command(argv)
