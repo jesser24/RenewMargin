@@ -35,6 +35,7 @@ class OutputTests(unittest.TestCase):
         self.file = self.folder / "rapport détaillé.json"
 
     def test_file_matches_stdout_for_each_format_and_verdict(self):
+        self.check_failure_overrides()
         for scenario, code in ((VALID, 0), (LATE, 1)):
             for mode in ([], ["--json"]):
                 for durations in ([], ["--also-days", "90,45"]):
@@ -46,6 +47,31 @@ class OutputTests(unittest.TestCase):
                         self.assertFalse(saved.stdout or saved.stderr)
                         self.assertEqual(self.file.read_bytes(), baseline.stdout)
                         self.file.unlink()
+
+    def check_failure_overrides(self):
+        """Compare a saved simulation to editing only failures in a temporary copy."""
+        edited = self.folder / "copy.json"
+        for name in ("late", "adjusted", "below", "expiry"):
+            source = ROOT / "examples" / f"{name}.json"
+            original = json.loads(source.read_bytes())
+            for count in (0, 2, 3, 5, 19, 20):
+                edited.write_text(json.dumps(original | {"failures": count}), encoding="utf-8")
+                for flags in (["--summary"], ["--plan", "--attempts"]):
+                    with self.subTest(name=name, failures=count, flags=flags):
+                        options = ["--json", "--compare", "--also-days", "90,45", *flags]
+                        with redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
+                            expected = main([str(edited), *options])
+                            actual = main([str(source), "--failures", str(count), *options,
+                                           "--output", str(self.file)])
+                        self.assertEqual(err.getvalue(), "")
+                        self.assertIn(expected, (0, 1))
+                        self.assertEqual(actual, expected)
+                        saved = json.loads(self.file.read_bytes())
+                        self.file.unlink()
+                        for item in saved.get("results", [saved]):
+                            self.assertEqual(item.pop("failure_override"),
+                                             {"original": original["failures"], "simulated": count})
+                        self.assertEqual(saved, json.loads(out.getvalue()))
 
     def test_scenario_and_prior_reports_cannot_be_overwritten(self):
         scenario = self.folder / "scenario.json"
