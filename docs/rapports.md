@@ -104,7 +104,7 @@ Le renouvellement réussit 45 h après le départ à J+60. La mise en service se
 - `"interval_hours_override": {"original": 24, "simulated": 9}` conserve l’intervalle initial de 24 h.
 - `"deployment_hours_override": {"original": 0, "simulated": 3}` conserve le délai initial de 0 h.
 
-Chaque résultat détaillé indique les délais simulés dans `scenario`. Avec `--summary`, les modifications figurent une seule fois à la racine du bilan. Elles s’appliquent à toutes les validités et aux deux calendriers avec `--compare`. Vous pouvez les combiner avec `--first-attempt` et `--failures`. En Python, utilisez `Report(source=source, interval_hours=9, deployment_hours=3, plan=True, json=True)` avec un scénario déjà chargé.
+Chaque résultat détaillé indique les délais simulés dans `scenario`. Avec `--summary`, les modifications figurent une seule fois à la racine du bilan. Elles s’appliquent à toutes les validités et aux deux calendriers avec `--compare`. Vous pouvez les combiner avec `--first-attempt` et `--failures`. En Python, utilisez `Report(source=scenario, interval_hours=9, deployment_hours=3, plan=True, json=True)` avec un scénario déjà chargé.
 
 ### Simuler un autre seuil
 
@@ -116,7 +116,7 @@ python3 -m renewmargin examples/expiry.json --minimum-hours 0 --plan --json
 
 La mise en service coïncide avec l’expiration. Même avec un seuil nul, elle doit précéder l’expiration d’au moins une heure, la plus petite unité de la simulation. La commande renvoie **1** avec `margin_hours` à 0 et `plan.shortfall_hours` à 1.
 
-Le rapport conserve les deux valeurs dans `"minimum_hours_override": {"original": 48, "simulated": 0}`. Avec `--summary`, cet objet figure à la racine du bilan. Le champ `minimum_hours` du fichier doit rester valide. Relancez sans l’option pour vérifier le seuil du fichier. En Python, utilisez par exemple `Report(source=source, minimum_hours=49)` avec un scénario déjà chargé.
+Le rapport conserve les deux valeurs dans `"minimum_hours_override": {"original": 48, "simulated": 0}`. Avec `--summary`, cet objet figure à la racine du bilan. Le champ `minimum_hours` du fichier doit rester valide. Relancez sans l’option pour vérifier le seuil du fichier. En Python, utilisez par exemple `Report(source=scenario, minimum_hours=49)` avec un scénario déjà chargé.
 
 ### Quand la comparaison donne une marge plus faible
 

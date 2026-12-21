@@ -281,6 +281,18 @@ class ReadmeTests(unittest.TestCase):
         from renewmargin.config import load_scenario
         from renewmargin.report import Report
 
+        # Replay the exact instructions a reader can paste into one Python session.
+        snippet, = re.findall(r"```python\n(.*?)```", README, re.S)
+        variant, = re.findall(r"`(Report\(source=scenario, validity_days=.*?\))`", README)
+        script = snippet + "\nimport sys\nvariant = " + variant + "\nvariant.write(sys.stdout)"
+        run = subprocess.run([sys.executable, "-S", "-c", script], cwd=ROOT, timeout=10,
+                             capture_output=True, encoding="utf-8", check=True)
+        self.assertFalse(run.stderr)
+        self.assertEqual(run.stdout.splitlines()[0], "False 24 432")
+        self.assertIn("Validité de 67 jours", run.stdout)
+        self.assertIn("Validité de 64 jours", run.stdout)
+        self.assertIn("Bilan — 1/2 calendriers acceptés", run.stdout)
+
         scenario = load_scenario(ROOT / "examples/late.json")
         report = Report(source=scenario, also_days=(90,), failures=3,
                         summary=True, compare=True, json=True)

@@ -299,7 +299,7 @@ print(passed, data["minimum_margin_hours"], data["two_thirds"]["minimum_margin_h
 
 Le résultat est `False 24 432`. Avec un départ à J+60, la plus petite marge atteint seulement 24 h sur les 48 h exigées. Le départ aux deux tiers laisse au minimum 432 h. Seul le calendrier initial détermine le booléen renvoyé par `write`.
 
-Le scénario conserve ses cinq échecs. Le champ `failure_override` du rapport distingue les cinq échecs du fichier des trois échecs simulés. Passez les durées supplémentaires dans un tuple sans répéter la première durée testée. Par exemple, `Report(source=source, validity_days=67, also_days=(64,))` teste 67 puis 64 jours. La limite de 18 chiffres s’applique aussi aux entrées fournies depuis Python. Les calculs gardent leur précision entière.
+Le scénario conserve ses cinq échecs. Le champ `failure_override` du rapport distingue les cinq échecs du fichier des trois échecs simulés. Passez les durées supplémentaires dans un tuple sans répéter la première durée testée. Par exemple, `Report(source=scenario, validity_days=67, also_days=(64,))` teste 67 puis 64 jours. La limite de 18 chiffres s’applique aussi aux entrées fournies depuis Python. Les calculs gardent leur précision entière.
 
 Pour enregistrer ce bilan, suivez [l’exemple d’écriture dans un fichier](docs/rapports.md#enregistrer-le-bilan-depuis-python). Un verdict `False` indique une marge insuffisante. Si le flux ne reçoit qu’une partie du rapport, `write` lève une exception `OSError`.
 
