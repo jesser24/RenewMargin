@@ -104,7 +104,9 @@ class PortableTests(unittest.TestCase):
 
     def test_parity_with_source_cli(self):
         for name, status in (("adjusted", 0), ("late", 1), ("invalid", 2)):
-            for mode in ([], ["--json", "--plan", "--compare", "--attempts"]):
+            for mode in ([], ["--json", "--plan", "--compare", "--attempts"],
+                         ["--failures=3", "--summary", "--compare"],
+                         ["--failures", "3", "--json", "--compare", "--attempts"]):
                 with self.subTest(case=name, mode=mode):
                     args = [ROOT / "examples" / f"{name}.json", *mode]
                     source = subprocess.run(
@@ -156,6 +158,28 @@ class PortableTests(unittest.TestCase):
         demo = [ROOT / "examples/late.json", "--attempts", "--compare"]
         baseline = None
         for target in (ROOT, self.archive):
+            with self.subTest(target=target.name, mode="simulated failures"):
+                for count, status, margin in ((2, 0, 48), (3, 1, 24)):
+                    args = [demo[0], "--failures", str(count), "--compare", "--also-days", "90"]
+                    full = self.run_offline(target, *args, "--json", "--attempts", "--plan")
+                    brief = self.run_offline(target, *args, "--json", "--summary")
+                    text = self.run_offline(target, *args, "--summary")
+                    for run in (full, brief, text):
+                        self.assertEqual(run.returncode, status, run.stderr)
+                        self.assertFalse(run.stderr)
+                    rows = json.loads(full.stdout)["results"]
+                    stats = json.loads(brief.stdout)
+                    self.assertEqual(stats["failure_override"], {"original": 5, "simulated": count})
+                    self.assertEqual(stats["minimum_margin_hours"], margin)
+                    self.assertEqual(stats["accepted"], 2 - status)
+                    self.assertEqual(stats["two_thirds"]["accepted"], 2)
+                    self.assertEqual([r["margin_hours"] for r in rows], [margin, margin + 624])
+                    for row in rows:
+                        self.assertEqual(row["failure_override"], stats["failure_override"])
+                        self.assertEqual(row["scenario"]["failures"], count)
+                    header = f"Échecs simulés — {count} | Valeur du fichier — 5"
+                    self.assertEqual(text.stdout.decode().splitlines()[0], header)
+                    self.assertIn(b"Simulation | ", text.stdout)
             with self.subTest(target=target.name, mode="summary"), tempfile.TemporaryDirectory(
                     dir=self.work) as tmp:
                 # The last two lifetimes tie for the minimum. Keep the first of them.

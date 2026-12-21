@@ -133,7 +133,8 @@ class DiagnosticsTests(unittest.TestCase):
 
     def test_syntax_diagnostics_do_not_repeat_user_input(self):
         for token in ("--unknown=synthetic\nextra\x1b[31m", "synthetic-second.json",
-                      "--plan=synthetic", "--unknown=synthetic" + "x" * 8000):
+                      "--plan=synthetic", "--unknown=synthetic" + "x" * 8000,
+                      "--failures=synthetic\nextra\x1b[31m"):
             for flags in ([], ["--json"]):
                 with self.subTest(kind=token[:12], flags=flags):
                     run = cli(VALID, *flags, token)
@@ -145,6 +146,11 @@ class DiagnosticsTests(unittest.TestCase):
                     if flags:
                         self.assertEqual(len(run.stderr.splitlines()), 1)
                         self.assertEqual(set(json.loads(run.stderr)), {"error"})
+                    elif token.startswith("--failures="):
+                        # The option is known, only its value is invalid.
+                        self.assertEqual(len(run.stderr.splitlines()), 1)
+                        self.assertIn(b"--failures", run.stderr)
+                        self.assertIn(b"chiffres", run.stderr)
                     else:
                         self.assertIn(b"renewmargin", run.stderr)
                         self.assertIn(b"--also-days", run.stderr)

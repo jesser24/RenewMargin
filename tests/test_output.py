@@ -61,7 +61,25 @@ class OutputTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), before)
 
     def test_invalid_last_duration_and_invalid_scenario_create_nothing(self):
+        broken = self.folder / "bad-count.json"
+        # A supplied count must never repair a missing or malformed input implicitly.
+        original = json.loads(VALID.read_bytes())
+        for value in (None, -1, True, 2.5, "2", 10**18):
+            data = original.copy()
+            if value is None:
+                del data["failures"]
+            else:
+                data["failures"] = value
+            broken.write_text(json.dumps(data), encoding="utf-8")
+            with self.subTest(value=value):
+                run = invoke(broken, "--failures", "0", "--output", self.file, "--json")
+                self.assertEqual(run.returncode, 2)
+                self.assertFalse(run.stdout)
+                self.assertIn("error", json.loads(run.stderr))
+                self.assertFalse(self.file.exists())
         for args in ([VALID, "--also-days", "90,45,045"], [ROOT / "examples/invalid.json"],
+                     [VALID, "--failures", "2,3"], [VALID, "--failures", "0", "--failures=1"],
+                     [VALID, "--failures=0", "--also-days", "45,045"],
                      [VALID, "--also-days", "90,45,045", "--summary"],
                      [VALID, "--summary", "--plan"], [VALID, "--attempts", "--summary"]):
             with self.subTest(args=args):

@@ -133,6 +133,14 @@ class DurationTests(unittest.TestCase):
                 self.assertEqual(len(error.splitlines()), 1)
 
     def test_maximum_digit_count_is_accepted(self):
+        maximum = 10**18 - 1
+        run = run_case("control", "64", "--json", "--attempts", "--failures", str(maximum))
+        self.assertEqual(run.returncode, 1, run.stderr)
+        for row in json.loads(run.stdout)["results"]:
+            self.assertEqual(row["scenario"]["failures"], maximum)
+            self.assertLessEqual(len(row["attempts"]), 8)
+            self.assertEqual(row["attempts"][-1]["number"], maximum + 1)
+            self.assertEqual(row["omitted_attempts"] + len(row["attempts"]), maximum + 1)
         padded = run_case("control", "0" * 17 + "1", "--json")
         self.assertEqual(padded.returncode, 1, padded.stderr)
         self.assertEqual(json.loads(padded.stdout)["results"][1]["scenario"]["validity_days"], 1)
