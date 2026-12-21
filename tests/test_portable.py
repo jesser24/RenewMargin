@@ -264,20 +264,49 @@ class PortableTests(unittest.TestCase):
                     self.assertEqual(row["minimum_hours_override"], change)
                     self.assertEqual(row["plan"]["shortfall_hours"], max(0, threshold - margin))
                     self.assertIs(row["passed"], margin >= threshold)
+        self.check_invalid_source(target, source, "minimum_hours", 0)
+
+    def check_invalid_source(self, target, source, field, replacement):
+        # A valid override must never rescue an invalid source document.
+        flag = "--" + field.replace("_", "-")
         with tempfile.TemporaryDirectory(dir=self.work) as tmp:
-            dest = Path(tmp) / "threshold.json"
-            for value in (None, -1, True, "0", 10**18):
+            dest = Path(tmp) / "invalid.json"
+            invalid = [None, -1, True, "0", 10**18]
+            if field == "validity_days":
+                invalid.append(0)
+            for value in invalid:
                 document = json.loads(source.read_bytes())
                 if value is None:
-                    del document["minimum_hours"]
+                    del document[field]
                 else:
-                    document["minimum_hours"] = value
-                rejected = self.run_offline(target, "--stdin", "--minimum-hours", "0", "--json",
+                    document[field] = value
+                rejected = self.run_offline(target, "--stdin", flag, str(replacement), "--json",
                                             "--output", dest, data=json.dumps(document).encode())
                 self.assertEqual(rejected.returncode, 2)
                 self.assertFalse(rejected.stdout)
                 self.assertIn("error", json.loads(rejected.stderr))
                 self.assertFalse(dest.exists())
+
+    def check_validity_offline(self, target):
+        source = ROOT / "examples/adjusted.json"
+        self.check_invalid_source(target, source, "validity_days", 1)
+        # Changing the validity must also move the relative start and expiry.
+        for days, start, margin, status in ((20, 14, 24, 1), (21, 14, 48, 0), (45, 30, 240, 0)):
+            args = ["--validity-days", str(days), "--plan", "--attempts", "--json"]
+            with self.subTest(days=days):
+                direct = self.run_offline(target, source, *args)
+                piped = self.run_offline(target, "--stdin", *args, data=source.read_bytes())
+                for run in (direct, piped):
+                    self.assertEqual(run.returncode, status, run.stderr)
+                    self.assertFalse(run.stderr)
+                self.assertEqual(direct.stdout, piped.stdout)
+                data = json.loads(direct.stdout)
+                self.assertEqual(data["validity_days_override"], {"original": 64, "simulated": days})
+                self.assertEqual(data["first_hour"], start * 24)
+                self.assertEqual(data["attempts"][0]["hour"], start * 24)
+                self.assertEqual(data["expiry_hour"], days * 24)
+                self.assertEqual(data["margin_hours"], margin)
+                self.assertEqual(data["plan"]["min_validity_days"], 21)
 
     def check_start_offline(self, target):
         # A fixed day 43 and two thirds agree at 64 days, but diverge at 45.
@@ -310,6 +339,8 @@ class PortableTests(unittest.TestCase):
         demo = [ROOT / "examples/late.json", "--attempts", "--compare"]
         baseline = None
         for target in (ROOT, self.archive):
+            with self.subTest(target=target.name, mode="validity"):
+                self.check_validity_offline(target)
             with self.subTest(target=target.name, mode="threshold"):
                 self.check_threshold_offline(target)
             with self.subTest(target=target.name, mode="start"):
