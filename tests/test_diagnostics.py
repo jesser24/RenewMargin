@@ -34,7 +34,8 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertFalse(out.getvalue())
 
         for args in (["--also-days", "0"], ["--also-days", "45,045"],
-                     ["--also-days", "7,"], ["--failures", "1.5"], ["--first-attempt", "2/3"]):
+                     ["--also-days", "7,"], ["--failures", "1.5"], ["--first-attempt", "2/3"],
+                     ["--interval-hours", "0"], ["--deployment-hours", "-1"]):
             with self.subTest(args=args), TextIOWrapper(BytesIO(b"unread")) as source, \
                     patch.object(sys, "stdin", source), redirect_stderr(StringIO()) as err, \
                     redirect_stdout(StringIO()) as out:
@@ -228,6 +229,16 @@ class DiagnosticsTests(unittest.TestCase):
             (["--schema", "--summary"], "--schema"),
             (["--schema", "--failures", "0"], "--schema"),
             (["--schema", "--first-attempt", "0"], "--schema"),
+            (["--schema", "--interval-hours", "1"], "--schema"),
+            (["--schema", "--deployment-hours", "0"], "--schema"),
+            ([VALID, "--interval-hours"], "--interval-hours"),
+            ([VALID, "--deployment-hours"], "--deployment-hours"),
+            ([VALID, "--interval-hours=0"], "--interval-hours"),
+            ([VALID, "--interval-hours", "9", "--interval-hours=10"], "--interval-hours"),
+            ([VALID, "--deployment-hours=0", "--deployment-hours=1"], "--deployment-hours"),
+            ([VALID, "--deployment-hours=0.5"], "--deployment-hours"),
+            ([VALID, "--interval-hours", "9" * 19], "18 chiffres"),
+            ([VALID, "--deployment-hours", "０"], "--deployment-hours"),
             (["--schema", "--also-days", "45"], "--schema"),
             (["--schema", "--plan"], "--schema"),
             (["--schema", "--attempts"], "--schema"),

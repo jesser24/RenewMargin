@@ -8,10 +8,11 @@ import sys
 from pathlib import Path
 
 from .config import MAX_DIGITS, load_scenario, read_scenario
-from .report import Report, validate_durations, write_schema
+from .report import Report, validate_durations, validate_hours, write_schema
 
 
 OUTPUT_ERROR = 3
+SIMULATION_FIELDS = ("failures", "first_attempt", "interval_hours", "deployment_hours")
 
 
 def _diagnose(message: str, as_json: bool, *, prefix: str = "") -> None:
@@ -33,6 +34,22 @@ def _unsigned(token: str, location: str) -> int:
     if len(token) > MAX_DIGITS:
         raise ValueError(f"{location} — {MAX_DIGITS} chiffres au maximum")
     return int(token)
+
+
+def _simulation_values(args: argparse.Namespace) -> dict[str, int | str]:
+    """Parse each override once before waiting for a scenario on stdin."""
+    values = {}
+    for field in SIMULATION_FIELDS:
+        supplied = getattr(args, field)
+        if supplied is not None:
+            option = "--" + field.replace("_", "-")
+            token = supplied[0]
+            if field == "first_attempt" and token == "two_thirds":
+                values[field] = token
+            else:
+                values[field] = _unsigned(token, option)
+    validate_hours(values.get("interval_hours"), values.get("deployment_hours"))
+    return values
 
 
 def _validities(extra: list[str] | None) -> tuple[int, ...]:
@@ -89,6 +106,8 @@ class _Parser(argparse.ArgumentParser):
                 self.fail("--failures attend un nombre d’échecs, par exemple 2.")
             if option == "--first-attempt":
                 self.fail("--first-attempt attend un jour ou two_thirds.")
+            if option in ("--interval-hours", "--deployment-hours"):
+                self.fail(f"{option} attend une durée en heures entières.")
             if option == "--output":
                 self.fail("--output attend le nom d’un nouveau fichier.")
             if option in ("--json", "--compare", "--plan", "--attempts", "--summary", "--schema", "--stdin"):
@@ -98,7 +117,7 @@ class _Parser(argparse.ArgumentParser):
             self.fail("Argument en trop ou option inconnue. Consultez --help.")
         if args.schema:
             if (args.scenario is not None or args.stdin or args.compare or args.plan or args.attempts
-                    or args.summary or args.also_days or args.failures or args.first_attempt):
+                    or args.summary or args.also_days or any(getattr(args, f) for f in SIMULATION_FIELDS)):
                 self.fail("Utilisez --schema sans scénario ni option de simulation.")
         elif args.stdin:
             if args.scenario is not None:
@@ -107,10 +126,10 @@ class _Parser(argparse.ArgumentParser):
             self.error()
         if args.summary and (args.plan or args.attempts):
             self.fail("Retirez --summary pour afficher --plan ou --attempts.")
-        if args.failures is not None and len(args.failures) != 1:
-            self.fail("Indiquez --failures une seule fois.")
-        if args.first_attempt is not None and len(args.first_attempt) != 1:
-            self.fail("Indiquez --first-attempt une seule fois.")
+        for field in SIMULATION_FIELDS:
+            supplied = getattr(args, field)
+            if supplied is not None and len(supplied) != 1:
+                self.fail(f"Indiquez --{field.replace('_', '-')} une seule fois.")
         if args.output is not None and (len(args.output) != 1 or not args.output[0]):
             self.fail("Indiquez un seul nom de fichier non vide avec --output.")
         return args
@@ -141,6 +160,10 @@ def main(argv=None) -> int:
                         help="simuler N échecs au lieu de la valeur du fichier, sans le modifier")
     parser.add_argument("--first-attempt", metavar="DÉPART", action="append",
                         help="simuler un départ à un jour fixe (0 ou plus) ou aux deux tiers (two_thirds)")
+    parser.add_argument("--interval-hours", metavar="H", action="append",
+                        help="simuler un intervalle entre tentatives (au moins 1 h)")
+    parser.add_argument("--deployment-hours", metavar="H", action="append",
+                        help="simuler un délai de déploiement (0 h ou plus)")
     parser.add_argument("--output", metavar="FICHIER", action="append",
                         help="enregistrer le rapport ou le schéma en UTF-8 dans un nouveau fichier")
     args = parser.parse_command(argv)
@@ -148,11 +171,7 @@ def main(argv=None) -> int:
         if args.schema:
             write = write_schema
         else:
-            failures = _unsigned(args.failures[0], "--failures") if args.failures else None
-            start = None
-            if args.first_attempt:
-                token = args.first_attempt[0]
-                start = token if token == "two_thirds" else _unsigned(token, "--first-attempt")
+            changes = _simulation_values(args)
             days = _validities(args.also_days)
             if args.stdin:
                 # Reject invalid options before waiting for a pipe to reach EOF.
@@ -165,7 +184,7 @@ def main(argv=None) -> int:
                 base = load_scenario(args.scenario)
             # Only apply overrides after validating the complete document.
             report = Report(
-                source=base, failures=failures, first_attempt=start, also_days=days,
+                source=base, also_days=days, **changes,
                 json=args.json, compare=args.compare,
                 attempts=args.attempts, plan=args.plan, summary=args.summary,
             )
