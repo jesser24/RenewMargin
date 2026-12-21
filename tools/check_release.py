@@ -110,8 +110,9 @@ def child_environment():
     return env
 
 
-def execute(command, cwd):
-    return subprocess.run(command, cwd=cwd, timeout=30, capture_output=True,
+def execute(command, cwd, *, payload=b""):
+    """Supply only fixture bytes, never input inherited from the CI runner."""
+    return subprocess.run(command, cwd=cwd, input=payload, timeout=30, capture_output=True,
                           env=child_environment())
 
 
@@ -331,7 +332,8 @@ def run_tests():
         raise CheckError("No test modules found")
     suite = subprocess.run(
         [sys.executable, "-I", "-S", ROOT / "tools/run_tests.py"],
-        cwd=ROOT, timeout=180, stdout=subprocess.PIPE, env=child_environment(),
+        cwd=ROOT, timeout=180, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        env=child_environment(),
     )
     if suite.returncode:
         raise CheckError("Unit tests failed")

@@ -49,6 +49,12 @@ class ReleaseTests(TestCase):
                 self.assertEqual(os.environ["PYTHONPATH"], tmp)
             self.assertEqual(run.returncode, 0, run.stderr)
             self.assertEqual(json.loads(run.stdout)["margin_hours"], 384)
+            command = [sys.executable, "-S", "-m", "renewmargin", "--stdin", "--json"]
+            payload = (gate.ROOT / "examples/adjusted.json").read_bytes()
+            piped = gate.execute(command, Path(tmp), payload=payload)
+            self.assertEqual((piped.returncode, piped.stdout, piped.stderr), (0, run.stdout, b""))
+            empty = gate.execute(command, Path(tmp))
+            self.assertEqual((empty.returncode, empty.stdout), (2, b""))
 
     def test_test_runner_passes_only_project_imports_to_nested_commands(self):
         summary = suite_counts()
@@ -56,6 +62,7 @@ class ReleaseTests(TestCase):
                 patch.object(gate.subprocess, "run", return_value=result(0, json.dumps(summary))) as call:
             gate.run_tests()
         env = call.call_args.kwargs["env"]
+        self.assertEqual(call.call_args.kwargs["stdin"], gate.subprocess.DEVNULL)
         self.assertEqual(env["PYTHONPATH"], str(gate.ROOT))
         self.assertEqual(env["PYTHONSAFEPATH"], "1")
         self.assertNotIn("PYTHONHOME", env)
