@@ -63,24 +63,36 @@ def build() -> Path:
 
 
 def main(argv):
-    usage = "Usage: build_zipapp.py [-h | --help]"
+    usage = "Usage: build_zipapp.py [-h | --help | --check]"
     if argv in (["-h"], ["--help"]):
         print(usage)
         print("With no arguments, build or replace dist/renewmargin.pyz in the current directory.")
+        print("With --check, compare that file to local sources without writing or running it.")
         return 0
-    if argv:
+    check_only = argv == ["--check"]
+    if argv and not check_only:
         print(usage, file=sys.stderr)
         return 2
+    action = "Check" if check_only else "Build"
     try:
+        if check_only:
+            if not DESTINATION.is_file():
+                print("Check failed: dist/renewmargin.pyz missing or not a regular file.", file=sys.stderr)
+                return 1
+            if not matches(DESTINATION, archive_bytes()):
+                print("Check failed: archive differs from local sources.", file=sys.stderr)
+                return 1
+            print("OK: archive matches local sources.")
+            return 0
         destination = build()
     except (SyntaxError, UnicodeError):
-        print("Build failed: check Python syntax and UTF-8 encoding in renewmargin/.", file=sys.stderr)
+        print(f"{action} failed: check Python syntax and UTF-8 encoding in renewmargin/.", file=sys.stderr)
         return 1
     except FileNotFoundError:
-        print("Build failed: check source files and the output directory.", file=sys.stderr)
+        print(f"{action} failed: check source files and the output directory.", file=sys.stderr)
         return 1
     except OSError as exc:
-        print(f"Build failed ({type(exc).__name__}): check source access and dist/.", file=sys.stderr)
+        print(f"{action} failed ({type(exc).__name__}): check source access and dist/.", file=sys.stderr)
         return 1
     print(destination)
     return 0

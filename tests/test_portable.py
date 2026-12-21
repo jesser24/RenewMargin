@@ -53,6 +53,10 @@ class PortableTests(unittest.TestCase):
         before = self.archive.read_bytes()
         self.build()
         self.assertEqual(self.archive.read_bytes(), before)
+        checked = subprocess.run([sys.executable, "-I", "-S", BUILDER, "--check"], cwd=self.work,
+                                 timeout=10, capture_output=True, check=True)
+        self.assertIn(b"archive matches local sources", checked.stdout)
+        self.assertFalse(checked.stderr)
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "dist" / "renewmargin.pyz"
             for existing in (False, True):
@@ -60,12 +64,17 @@ class PortableTests(unittest.TestCase):
                     target.parent.mkdir()
                     target.write_bytes(b"previous build")
                 for args, status in ((["-h"], 0), (["--help"], 0), (["--help", "extra"], 2),
+                                     (["--check"], 1), (["--check", "--check"], 2),
+                                     (["--check", "synthetic.pyz"], 2),
                                      (["--output", "synthetic.pyz"], 2)):
                     with self.subTest(existing=existing, args=args):
                         run = subprocess.run([sys.executable, "-I", "-S", BUILDER, *args],
                                              cwd=tmp, capture_output=True, timeout=10)
                         self.assertEqual(run.returncode, status)
-                        self.assertIn(b"Usage:", run.stderr if status else run.stdout)
+                        if status == 1:
+                            self.assertIn(b"differs" if existing else b"missing", run.stderr)
+                        else:
+                            self.assertIn(b"Usage:", run.stderr if status else run.stdout)
                         self.assertFalse(run.stdout if status else run.stderr)
                         self.assertNotIn(b"synthetic", run.stderr)
                         if existing:
