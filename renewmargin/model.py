@@ -24,6 +24,16 @@ class Scenario:
         # Even with a zero threshold, deployment at expiry is too late.
         return max(1, self.minimum_hours)
 
+    @property
+    def deployment_deadline(self) -> int:
+        """Inclusive hour from issuance. A negative value means infeasible."""
+        return self.validity_days * 24 - self.required_hours
+
+    @property
+    def success_deadline(self) -> int:
+        """Reserve the full deployment duration after a successful renewal."""
+        return self.deployment_deadline - self.deployment_hours
+
     def __post_init__(self):
         for name, value in vars(self).items():
             if name == "first_attempt" and value == "two_thirds":
@@ -105,8 +115,7 @@ def _min_validity_days(case: Scenario) -> int:
 
 def _retry_budget(case: Scenario) -> int:
     """Hours available for retries after reserving deployment and margin."""
-    remaining = (case.validity_days - case.first_day) * 24
-    return remaining - case.deployment_hours - case.required_hours
+    return case.success_deadline - case.first_day * 24
 
 
 def _failure_limit(hours: int, interval: int) -> int | None:
@@ -156,11 +165,11 @@ def attempts(case: Scenario) -> tuple[Attempt, ...]:
         indices.update((cutoff, cutoff + 1))
 
     first = case.first_day * 24
-    latest_success = case.validity_days * 24 - case.deployment_hours
+    success_at_expiry = case.validity_days * 24 - case.deployment_hours
     required = case.required_hours
     rows = []
     for index in sorted(indices):
         hour = first + index * case.interval_hours
-        margin = latest_success - hour
+        margin = success_at_expiry - hour
         rows.append(Attempt(index + 1, hour, index == last, margin, margin >= required))
     return tuple(rows)

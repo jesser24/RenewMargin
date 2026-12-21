@@ -75,6 +75,9 @@ class PlanTests(unittest.TestCase):
                     replace(case, failures=n)).passed), default=None)
                 self.assertEqual(limits.latest_start_day, latest)
                 self.assertEqual(limits.max_failures, most)
+                result = simulate(case)
+                self.assertEqual(result.success_hour <= case.success_deadline, result.passed)
+                self.assertEqual(result.deployed_hour <= case.deployment_deadline, result.passed)
                 # This grid needs at most 8 full days after the first try.
                 shortest = next(d for d in range(1, 25) if simulate(
                     replace(case, validity_days=d)).passed)
@@ -95,6 +98,8 @@ class PlanTests(unittest.TestCase):
 
     def test_deployment_can_be_too_long_before_expiry(self):
         case = replace(BASE, failures=0, deployment_hours=49)
+        self.assertEqual(case.success_deadline, 59 * 24 + 23)
+        self.assertEqual(case.deployment_deadline, 62 * 24)
         self.assertEqual(simulate(case).late_hours, 0)
         self.assertEqual(plan(case).shortfall_hours, 1)
         self.assertEqual(plan(case).max_deployment_hours, 48)
@@ -110,6 +115,14 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(limits.shortfall_hours, 1)
 
     def test_deployment_limit_holds_for_non_daily_intervals(self):
+        # A success at the cutoff works, but one more hour breaks the threshold.
+        for days, threshold, delay in product((1, 2, 64), (0, 1, 24, 48, 49), (0, 1, 7, 24)):
+            probe = Scenario(days, 0, 0, 1, delay, threshold)
+            hour = probe.success_deadline
+            with self.subTest(probe=probe):
+                if hour >= 0:
+                    self.assertTrue(simulate(replace(probe, failures=hour)).passed)
+                self.assertFalse(simulate(replace(probe, failures=max(0, hour + 1))).passed)
         for day, failures, interval, threshold in product(
                 (0, 1, "two_thirds"), (0, 1, 3), (1, 7, 24), (0, 1, 12, 48)):
             case = Scenario(3, day, failures, interval, 13, threshold)
