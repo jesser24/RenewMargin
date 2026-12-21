@@ -115,6 +115,7 @@ class ReadmeTests(unittest.TestCase):
                     self.assertIn(f"{margin:+d} h", README)
 
     def test_json_guide_matches_each_documented_field(self):
+        self.check_timing_examples()
         self.check_start_examples()
         self.check_delivery_summary_table()
         self.check_python_summary()
@@ -311,6 +312,25 @@ class ReadmeTests(unittest.TestCase):
             with self.assertRaises(FileExistsError), path.open("x", encoding="utf-8"):
                 self.fail("Existing report was reopened for writing")
             self.assertEqual(path.read_text(encoding="utf-8"), buffer.getvalue())
+
+    def check_timing_examples(self):
+        for delay, code, margin in ((3, 0, 48), (4, 1, 47)):
+            args = ["examples/late.json", "--interval-hours", "9", "--deployment-hours", str(delay)]
+            self.assertIn("python3 -m renewmargin " + " ".join(args) + " --summary", README)
+            run = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args, "--summary"],
+                                 cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8")
+            self.assertEqual(run.returncode, code, run.stderr)
+            self.assertIn(f"Marge minimale +{margin} h", run.stdout)
+            if delay == 3:
+                args.extend(["--plan", "--json"])
+                self.assertIn("python3 -m renewmargin " + " ".join(args), REPORTS)
+                detail = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args],
+                                        cwd=ROOT, timeout=10, capture_output=True, check=True)
+                data = json.loads(detail.stdout)
+                self.assertEqual(data["deployed_hour"], 62 * 24)
+                self.assertEqual(data["plan"]["max_deployment_hours"], 3)
+                for key in ("interval_hours_override", "deployment_hours_override"):
+                    self.assertIn(f'"{key}": ' + json.dumps(data[key]), REPORTS)
 
     def check_start_examples(self):
         for rule, code, margin in ((57, 0, 48), (43, 1, -72), ("two_thirds", 0, 240)):

@@ -221,7 +221,18 @@ python3 -m renewmargin examples/late.json --first-attempt 57 --summary
 
 Le rapport indique le départ simulé à J+57 et le départ initial à J+60. Vous obtenez exactement **+48 h** et le code **0**. Remplacez 57 par 58 pour constater qu’il reste seulement **+24 h** et que le code passe à **1**. Le [guide des rapports](docs/rapports.md#simuler-un-autre-départ) montre comment tester une règle de départ sur plusieurs durées.
 
-Si la première tentative doit rester à J+60, repartez du fichier initial. Le plan indique un intervalle maximal de **9 h** entre les essais. Avec `interval_hours` à 9, la même commande renvoie **0** avec **+51 h** de marge. Passez à 10 pour voir la marge tomber à **+46 h** et le code passer à **1**. Le [guide des calendriers](docs/calendriers.md) détaille les calculs.
+### Combien de temps reste-t-il pour déployer à J+60 ?
+
+Gardez le départ à J+60 et les cinq échecs du fichier. Le [plan](docs/calendriers.md) indique un intervalle maximal de **9 h** entre les essais. Avec un déploiement immédiat, la marge atteint **+51 h**. Un intervalle de 10 h la réduit à **+46 h**, sous le seuil de 48 h.
+
+Avec un intervalle de 9 h, il reste donc **3 h pour déployer**. Vérifiez la limite avec ces deux commandes, à lancer séparément.
+
+```sh
+python3 -m renewmargin examples/late.json --interval-hours 9 --deployment-hours 3 --summary
+python3 -m renewmargin examples/late.json --interval-hours 9 --deployment-hours 4 --summary
+```
+
+Le premier essai laisse **+48 h** et renvoie **0**. Le second laisse **+47 h** et renvoie **1**. Les deux commandes laissent le fichier intact. Le [guide des rapports](docs/rapports.md#simuler-les-délais-en-heures) montre où retrouver les paramètres initiaux dans le JSON.
 
 ## Interpréter le calcul
 

@@ -91,6 +91,21 @@ La même valeur s’applique aux deux calendriers avec `--compare` et à toutes 
 
 Indiquez `--failures` une seule fois, avec 1 à 18 chiffres de 0 à 9. La valeur 0 simule un succès dès le premier essai. Le fichier doit rester complet et valide, y compris son champ `failures`. En cas d’erreur, le code **2** est renvoyé avant toute création de rapport.
 
+### Simuler les délais en heures
+
+L’option `--interval-hours` fixe le temps entre deux tentatives, au minimum une heure. L’option `--deployment-hours` fixe le temps entre le succès et la mise en service. Elle accepte zéro pour un déploiement immédiat. Indiquez chaque option au plus une fois, avec un entier de 1 à 18 chiffres. Sans échec, l’intervalle entre les essais ne change pas la marge.
+
+```sh
+python3 -m renewmargin examples/late.json --interval-hours 9 --deployment-hours 3 --plan --json
+```
+
+Le renouvellement réussit 45 h après le départ à J+60. La mise en service se termine 3 h plus tard, à J+62. Pour une validité de 64 jours, la marge atteint exactement les 48 h demandées. Le champ `plan.max_deployment_hours` vaut 3.
+
+- `"interval_hours_override": {"original": 24, "simulated": 9}` conserve l’intervalle initial de 24 h.
+- `"deployment_hours_override": {"original": 0, "simulated": 3}` conserve le délai initial de 0 h.
+
+Chaque résultat détaillé indique les délais simulés dans `scenario`. Avec `--summary`, les modifications figurent une seule fois à la racine du bilan. Elles s’appliquent à toutes les validités et aux deux calendriers avec `--compare`. Vous pouvez les combiner avec `--first-attempt` et `--failures`. En Python, utilisez `Report(source=source, interval_hours=9, deployment_hours=3, plan=True, json=True)` avec un scénario déjà chargé.
+
 ### Quand la comparaison donne une marge plus faible
 
 Le gain peut être négatif. Pour le vérifier, copiez `examples/late.json` dans `mon-scenario.json`, puis fixez `validity_days` à 20 et `first_attempt` à 10. Lancez `python3 -m renewmargin mon-scenario.json --compare --plan --json`.
