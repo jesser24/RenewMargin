@@ -12,6 +12,8 @@ import unittest
 from unittest.mock import patch
 
 from renewmargin.__main__ import main
+from renewmargin.config import load_scenario
+from renewmargin.report import Report
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +49,14 @@ class OutputTests(unittest.TestCase):
                         self.assertFalse(saved.stdout or saved.stderr)
                         self.assertEqual(self.file.read_bytes(), baseline.stdout)
                         self.file.unlink()
+                        report = Report(source=load_scenario(scenario), json=bool(mode),
+                                        also_days=(90, 45) if durations else (),
+                                        plan=True, attempts=True, compare=True)
+                        for _ in range(2):
+                            sink = StringIO()
+                            self.assertIs(report.write(sink), code == 0)
+                            expected = baseline.stdout.decode("utf-8").replace("\r\n", "\n")
+                            self.assertEqual(sink.getvalue(), expected)
 
     def check_failure_overrides(self):
         """Compare a saved simulation to editing only failures in a temporary copy."""
@@ -66,6 +76,14 @@ class OutputTests(unittest.TestCase):
                         self.assertEqual(err.getvalue(), "")
                         self.assertIn(expected, (0, 1))
                         self.assertEqual(actual, expected)
+                        report = Report(source=load_scenario(source), failures=count,
+                                        json=True, compare=True, also_days=(90, 45),
+                                        summary="--summary" in flags, plan="--plan" in flags,
+                                        attempts="--attempts" in flags)
+                        sink = StringIO()
+                        self.assertIs(report.write(sink), expected == 0)
+                        self.assertEqual(sink.getvalue(), self.file.read_text(encoding="utf-8"))
+                        self.assertEqual(report.source.failures, original["failures"])
                         saved = json.loads(self.file.read_bytes())
                         self.file.unlink()
                         for item in saved.get("results", [saved]):
@@ -87,6 +105,18 @@ class OutputTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), before)
 
     def test_invalid_last_duration_and_invalid_scenario_create_nothing(self):
+        source = load_scenario(VALID)
+        for invalid in ({"also_days": (90, 45, 45)}, {"also_days": (64,)},
+                        {"also_days": (True,)}, {"also_days": (0,)}, {"also_days": (10**18,)},
+                        {"failures": -1}, {"failures": False}, {"failures": 10**18},
+                        {"summary": True, "plan": True}, {"summary": True, "attempts": True}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                Report(source=source, **invalid)
+        for invalid in ({"also_days": [45]}, {"json": 1}, {"compare": "false"}):
+            with self.subTest(invalid=invalid), self.assertRaises(TypeError):
+                Report(source=source, **invalid)
+        with self.assertRaises(TypeError):
+            Report(source=None)
         broken = self.folder / "bad-count.json"
         # A supplied count must never repair a missing or malformed input implicitly.
         original = json.loads(VALID.read_bytes())
@@ -154,6 +184,9 @@ class OutputTests(unittest.TestCase):
     def test_file_output_does_not_require_stdout(self):
         with redirect_stdout(None):
             self.assertEqual(main([str(VALID), "--output", str(self.file)]), 0)
+            sink = StringIO()
+            self.assertTrue(Report(source=load_scenario(VALID)).write(sink))
+        self.assertEqual(sink.getvalue(), self.file.read_text(encoding="utf-8"))
         self.assertIn("Émission", self.file.read_text(encoding="utf-8"))
 
     def test_close_failure_overrides_verdict(self):
