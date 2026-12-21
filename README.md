@@ -37,7 +37,7 @@ La suite doit afficher `OK`. La dernière ligne de l’exemple doit indiquer `OK
 
 ### Lire un scénario depuis un script
 
-Si un script produit déjà le scénario JSON, utilisez `--stdin` pour éviter un fichier temporaire. Sous Linux ou macOS, vous pouvez reproduire cette lecture avec le fichier de démonstration.
+Pour un fichier, indiquez le chemin d’un fichier ordinaire. Pour un flux, y compris un tube nommé, utilisez la redirection vers l’entrée standard. Si un script produit déjà le scénario JSON, utilisez `--stdin` pour éviter un fichier temporaire. Sous Linux ou macOS, vous pouvez reproduire cette lecture avec le fichier de démonstration.
 
 ```sh
 python3 -m renewmargin --stdin --summary --json < examples/adjusted.json
@@ -194,7 +194,7 @@ Le calendrier initial conserve **+48 h** de marge. Il lui manque une heure et la
 
 Avec `--json`, les codes **0** et **1** produisent un rapport. Lisez `passed` pour le verdict, `margin_hours` pour la marge d’un scénario détaillé et `minimum_margin_hours` pour la marge la plus faible avec `--summary`. Une erreur de saisie produit un objet JSON avec la clé `error` sur la sortie d’erreur. L’option `--output` enregistre le rapport dans un nouveau fichier.
 
-Dans un pipeline, récupérez le code de RenewMargin avant de lire le rapport. Si le lecteur des diagnostics se déconnecte, le message peut manquer. Le [guide des rapports](docs/rapports.md#distinguer-un-refus-du-calendrier-dune-erreur-décriture) montre comment distinguer un calendrier refusé d’une erreur d’écriture.
+Dans un pipeline, récupérez le code de RenewMargin avant de lire le rapport. Même si la dernière ligne est visible, un code **3** indique que l’écriture a échoué. Si le lecteur des diagnostics se déconnecte, le message peut manquer. Le [guide des rapports](docs/rapports.md#distinguer-un-refus-du-calendrier-dune-erreur-décriture) montre comment distinguer un calendrier refusé d’une erreur d’écriture.
 
 ## Choisir la prochaine étape
 

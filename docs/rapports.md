@@ -154,7 +154,7 @@ Attendez la fin de la commande avant de lire le fichier. Seuls les codes **0** e
 
 Le code **3** indique un échec d’écriture. Si le nom est déjà pris, le fichier existant reste intact. Choisissez un autre nom. Si le disque est plein, un nouveau fichier peut être incomplet. Écartez ce résultat. Avec `--json`, lisez la clé `error` sur la sortie d’erreur pour identifier le problème.
 
-Si un élément du chemin est un fichier, choisissez un dossier existant comme parent du rapport. Pour une destination en lecture seule, choisissez un autre emplacement accessible en écriture. Si le chemin est trop long, essayez un nom court dans le dossier courant. Le diagnostic ne reprend pas le chemin saisi.
+Si le nom de destination est invalide, choisissez un nom simple comme `bilan-01.json`. Si un élément du chemin est un fichier, choisissez un dossier existant comme parent du rapport. Pour une destination en lecture seule, choisissez un autre emplacement accessible en écriture. Si le chemin est trop long, essayez un nom court dans le dossier courant. Le diagnostic ne reprend pas le chemin saisi.
 
 Sans `--output`, le rapport est envoyé sur la sortie standard. Dans un pipeline, la fermeture prématurée du lecteur peut aussi produire le code **3**. Évitez de combiner `--output` et une redirection `>`. Le terminal peut vider le fichier redirigé avant même de démarrer Python.
 
@@ -200,6 +200,10 @@ Si le nom du fichier commence par un tiret, placez `--` juste avant ce nom. Par 
 
 Copiez [late.json](../examples/late.json) sous le nom `mon-scenario.json` à la racine du projet et adaptez ses valeurs. Lancez `python3 -m renewmargin mon-scenario.json --json`. Si la commande renvoie **2**, lisez le message dans `error`.
 
+- **Fichier de scénario introuvable** — Depuis la racine du dépôt, vérifiez que `python3 -m renewmargin examples/adjusted.json` fonctionne. Vérifiez ensuite le chemin relatif de votre scénario.
+- **Fichier de scénario non ordinaire** — Un dossier ou un tube nommé ne convient pas comme fichier de scénario. Pour lire un flux sous Linux, utilisez `python3 -m renewmargin --stdin --json < mon-tube` pendant que le producteur écrit le JSON puis ferme son extrémité du tube.
+- **Accès refusé** — Vérifiez les droits de lecture du fichier et de traversée de ses dossiers parents avec le compte qui lance le contrôle.
+- **Trop de liens symboliques** — Vérifiez la cible des liens et indiquez directement le chemin du fichier. Un lien vers un fichier ordinaire reste accepté.
 - **JSON invalide** — La ligne et la colonne indiquent où le lecteur a détecté le problème. Si une virgule manque, vérifiez aussi la ligne précédente.
 - **Champ inconnu en position 2** — Vérifiez le nom du deuxième champ du fichier. Le premier champ porte le numéro 1. Le message évite de recopier une clé inconnue dans les journaux.
 - **Clé répétée** — Gardez une seule occurrence du champ indiqué. Le lecteur refuse de choisir entre deux valeurs.
