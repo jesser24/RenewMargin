@@ -107,7 +107,19 @@ Copiez seulement `renewmargin.pyz` et le scénario JSON de votre choix dans un n
 python3 renewmargin.pyz adjusted.json --also-days 90,45 --json
 ```
 
-Le résultat doit contenir trois marges de 384, 600 et 240 heures, dans cet ordre. Sous Windows, remplacez `python3` par `py -3`. Les chemins relatifs des scénarios partent du dossier courant. Le fichier portable contient uniquement le lanceur et les quatre modules Python de RenewMargin. Les données restent dans le fichier JSON séparé.
+Le résultat doit contenir trois marges de 384, 600 et 240 heures, dans cet ordre. Sous Windows, remplacez `python3` par `py -3`. Les chemins relatifs des scénarios partent du dossier courant. Les données restent dans le fichier JSON séparé.
+
+Pour inspecter le contenu de l’archive depuis le dépôt, lancez `python3 -m zipfile -l dist/renewmargin.pyz`. La première entrée, `__main__.py`, démarre la commande. Les autres entrées sont les fichiers du paquet.
+
+```console
+renewmargin/__init__.py
+renewmargin/__main__.py
+renewmargin/config.py
+renewmargin/model.py
+renewmargin/report.py
+```
+
+Les tests vérifient la liste des fichiers puis comparent leur contenu aux sources du paquet après conversion des fins de ligne en LF.
 
 ## Vérifier le fichier à distribuer
 

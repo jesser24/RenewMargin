@@ -38,6 +38,15 @@ class PortableTests(unittest.TestCase):
                 "__main__.py", "renewmargin/__init__.py", "renewmargin/__main__.py",
                 "renewmargin/model.py", "renewmargin/config.py", "renewmargin/report.py",
             ])
+            # Compare against the checkout independently of the builder's module list.
+            modules = sorted(name for name in app.namelist() if name.startswith("renewmargin/"))
+            for name in modules:
+                with self.subTest(module=name):
+                    expected = (ROOT / name).read_text(encoding="utf-8").encode("utf-8")
+                    self.assertEqual(app.read(name), expected)
+            guide = (ROOT / "docs/livraison.md").read_text(encoding="utf-8")
+            documented = [line for line in guide.splitlines() if line.startswith("renewmargin/")]
+            self.assertCountEqual(documented, modules)
 
     def test_only_a_no_argument_build_replaces_the_archive(self):
         before = self.archive.read_bytes()
