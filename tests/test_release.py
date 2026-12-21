@@ -382,7 +382,9 @@ class ReleaseTests(TestCase):
     def check_summary_replays(self):
         text, detail = example("late", detailed=False), example("late")
         runs = [result(0)] + [text] * 8 + [detail] * 8
-        expected_commands = []
+        expected_commands = [
+            (["--also-days", "65..68", "--summary", "--json", "--compare"], gate.check_range_summary),
+        ]
         for count in (2, 3):
             flags = ["--failures", str(count), "--also-days", "90", "--summary", "--json", "--compare"]
             expected_commands.append((flags, partial(gate.check_failure_summary, count)))
@@ -403,7 +405,7 @@ class ReleaseTests(TestCase):
         runs.extend([result(0, (gate.ROOT / "docs/scenario.schema.json").read_bytes())] * 4)
         with patch.object(gate, "EXPECTED", {"late": (1, -24)}), patch.object(
                 gate, "execute", side_effect=runs) as replay:
-            self.assertEqual(gate.check_examples(gate.ROOT), (13, 26))
+            self.assertEqual(gate.check_examples(gate.ROOT), (15, 30))
             for index, (flags, _) in enumerate(expected_commands):
                 start = first_summary + 8 * index
                 for offset, call in enumerate(replay.call_args_list[start:start + 8]):
@@ -522,7 +524,7 @@ class ReleaseTests(TestCase):
             self.assertEqual(gate.main(), 0)
             self.assertEqual(json.loads(log.getvalue()), {
                 "ok": True, "tests": summary["tests"], "tests_by_module": summary["tests_by_module"],
-                "examples": 8, "comparisons": 41, "repeat_checks": 82,
+                "examples": 8, "comparisons": 43, "repeat_checks": 86,
             })
 
 

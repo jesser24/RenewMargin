@@ -300,6 +300,14 @@ def check_failure_summary(count, run):
                   overrides={"failure_override": (5, count)})
 
 
+def check_range_summary(run):
+    """For 64 through 68 days, a day-65 deployment meets the 48 h target from day 67."""
+    check_summary("late across 64 to 68 days", run,
+                  primary=ExpectedSummary(2, 5, -24, 64),
+                  alternative=ExpectedSummary(5, 5, 384, 64),
+                  overrides={})
+
+
 def check_deployment_summary(delay, run):
     """At day 13, two 9 h retries and 3 h of deployment leave 147 h on day 20."""
     primary, alternative = {
@@ -404,6 +412,12 @@ def check_examples(folder):
             repeat_checks += repeats
             comparisons += checked
         if name == "late":
+            args = [ROOT / "examples/late.json", "--also-days", "65..68",
+                    "--summary", "--json", "--compare"]
+            checked, repeats = compare_inputs(folder, "late across 64 to 68 days", args,
+                                              check_range_summary)
+            repeat_checks += repeats
+            comparisons += checked
             for count in (2, 3):
                 args = [ROOT / "examples/late.json", "--failures", str(count),
                         "--also-days", "90", "--summary", "--json", "--compare"]
