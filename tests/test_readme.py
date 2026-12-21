@@ -91,6 +91,19 @@ class ReadmeTests(unittest.TestCase):
                     self.assertIn(f"{margin:+d} h", README)
 
     def test_json_guide_matches_each_documented_field(self):
+        guide = PAGES["docs/livraison.md"]
+        args = ["examples/late.json", "--attempts", "--compare", "--plan", "--json"]
+        self.assertIn("python3 -m renewmargin " + " ".join(args), guide)
+        detailed = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args],
+                                  cwd=ROOT, timeout=10, capture_output=True)
+        self.assertEqual(detailed.returncode, 1, detailed.stderr)
+        report = json.loads(detailed.stdout)
+        initial = report["attempts"][2]
+        relative = report["two_thirds"]["attempts"][2]
+        for key in ("hour", "succeeded", "margin_if_success_hours", "would_pass"):
+            cells = [json.dumps(row[key]) for row in (initial, relative)]
+            self.assertIn(f"| `{key}` | {cells[0]} | {cells[1]} |", guide)
+        self.assertEqual(report["attempts"][3]["margin_if_success_hours"], 24)
         self.assertIn("python3 -m renewmargin examples/late.json --compare --json", REPORTS)
         run = subprocess.run(
             [sys.executable, "-S", "-m", "renewmargin", "examples/late.json", "--compare", "--json"],

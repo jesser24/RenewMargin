@@ -61,9 +61,14 @@ class ReleaseTests(TestCase):
         self.assertNotIn("PYTHONHOME", env)
         self.assertNotIn("PYTHONVERBOSE", env)
 
-    def test_accepts_expected_negative_scenario(self):
+    def test_late_report_requires_correct_attempts_timeline_and_plan(self):
         valid = example("late")
         gate.check_response("late", valid, True)
+        self.check_attempt_mutations(valid)
+        self.check_timing_mutations(valid)
+        self.check_plan_and_comparison_mutations(valid)
+
+    def check_attempt_mutations(self, valid):
         for alternative in (False, True):
             for change in ({"number": 2}, {"hour": -1}, {"succeeded": 0},
                            {"margin_if_success_hours": 48.0}, {"would_pass": False}):
@@ -80,6 +85,8 @@ class ReleaseTests(TestCase):
             with self.subTest(change=change), self.assertRaisesRegex(gate.CheckError, "attempt"):
                 altered = json.loads(valid.stdout) | change
                 gate.check_response("late", result(1, json.dumps(altered)), True)
+
+    def check_timing_mutations(self, valid):
         for field in ("latest_success_hour", "latest_deployment_hour", "first_hour",
                       "success_hour", "deployed_hour", "expiry_hour", "late_hours"):
             for alternative in (False, True):
@@ -94,6 +101,8 @@ class ReleaseTests(TestCase):
                     with self.subTest(field=field, alternative=alternative, value=value):
                         with self.assertRaisesRegex(gate.CheckError, field):
                             gate.check_response("late", result(1, json.dumps(data)), True)
+
+    def check_plan_and_comparison_mutations(self, valid):
         for field in (b'"passed"', b'"min_validity_days"'):
             raw = valid.stdout.replace(field, field + b': null, ' + field)
             with self.subTest(field=field), self.assertRaisesRegex(gate.CheckError, "duplicate"):
@@ -168,7 +177,7 @@ class ReleaseTests(TestCase):
                 data = json.loads(fixture.stdout) | {"plan": plan}
                 gate.check_response("expiry", result(1, json.dumps(data)), True)
 
-    def test_acceptance_files_are_present(self):
+    def test_acceptance_files_and_reported_inputs(self):
         self.assertEqual(set(gate.EXPECTED_DETAILS), set(gate.EXPECTED) - {"invalid"})
         self.assertEqual(set(gate.EXPECTED_DEADLINES), set(gate.EXPECTED_DETAILS))
         self.assertEqual(set(gate.CALENDARS), set(gate.EXPECTED_DETAILS))

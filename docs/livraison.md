@@ -38,6 +38,25 @@ Le contrôle refuse les champs JSON répétés, y compris dans les plans et les 
 
 Le contrôle valide le comportement du logiciel. Par exemple, il attend que `late.json` soit refusé avec 24 heures de retard. Pour valider le calendrier de votre équipe, ajoutez ensuite une étape distincte qui exécute `python3 -m renewmargin mon-scenario.json --json` avec votre fichier de paramètres.
 
+### Retrouver la tentative signalée
+
+Si le contrôle signale `late attempt 3: incorrect would_pass`, rejouez le scénario en affichant les deux calendriers.
+
+```sh
+python3 -m renewmargin examples/late.json --attempts --compare --plan --json
+```
+
+Le code **1** est attendu pour ce scénario. Lisez `attempts[2]` pour le troisième essai du calendrier initial. Si le message contient `two-thirds`, lisez `two_thirds.attempts[2]` pour la même tentative dans l’autre calendrier.
+
+| Champ du troisième essai | Départ fixe | Départ aux deux tiers |
+| --- | ---: | ---: |
+| `hour` | 1488 | 1080 |
+| `succeeded` | false | false |
+| `margin_if_success_hours` | 48 | 456 |
+| `would_pass` | true | true |
+
+Le troisième essai échoue dans les deux simulations. Un succès à cet instant aurait respecté la marge exigée dans les deux cas. À l’essai suivant, le départ fixe ne laisserait plus que 24 h. Le contrôle vérifie aussi les paramètres d’entrée, la chronologie complète en texte et en JSON, l’ordre des essais et le nombre de lignes omises. Les sept exemples valides affichent tous leurs essais.
+
 ## Utiliser RenewMargin depuis un autre dossier
 
 Pour emporter l’outil dans un autre projet sans installer de paquet, construisez une archive Python à partir de la racine du dépôt. Python reste nécessaire sur la machine qui exécute le fichier.

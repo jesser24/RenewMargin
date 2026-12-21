@@ -202,6 +202,8 @@ La simulation continue après l’échéance afin de quantifier le retard. Une m
 | `expiry.json` | Déploiement à l’échéance | 0 h | 1 |
 | `invalid.json` | Délai négatif | Sans objet | 2 |
 
+Pour vérifier ces huit résultats depuis la racine du dépôt, lancez `python3 -I -S tools/check_release.py`. Le contrôle compare aussi les heures des tentatives et du déploiement avec les valeurs attendues. Il renvoie **0** si les huit exemples se comportent comme prévu, y compris les refus. Le [guide de livraison](docs/livraison.md) explique comment retrouver la tentative concernée en cas d’écart.
+
 ## Périmètre et code
 
 Le modèle évalue uniquement le calendrier déclaré. Il ignore les variations de durée et les changements d’horloge. Il ne consulte aucune autorité de certification, ne prédit aucune fenêtre ACME ARI et ne vérifie ni certificat réel ni rechargement du serveur. N’ajoutez aucun secret aux exemples.
