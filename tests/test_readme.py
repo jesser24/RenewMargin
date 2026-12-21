@@ -115,6 +115,7 @@ class ReadmeTests(unittest.TestCase):
                     self.assertIn(f"{margin:+d} h", README)
 
     def test_json_guide_matches_each_documented_field(self):
+        self.check_start_examples()
         self.check_delivery_summary_table()
         self.check_python_summary()
         args = ["examples/late.json", "--failures", "2", "--json", "--attempts"]
@@ -310,6 +311,25 @@ class ReadmeTests(unittest.TestCase):
             with self.assertRaises(FileExistsError), path.open("x", encoding="utf-8"):
                 self.fail("Existing report was reopened for writing")
             self.assertEqual(path.read_text(encoding="utf-8"), buffer.getvalue())
+
+    def check_start_examples(self):
+        for rule, code, margin in ((57, 0, 48), (43, 1, -72), ("two_thirds", 0, 240)):
+            args = ["examples/late.json", "--first-attempt", str(rule)]
+            args.extend(["--summary"] if rule == 57 else ["--also-days", "45", "--summary", "--json"])
+            self.assertIn("python3 -m renewmargin " + " ".join(args), README if rule == 57 else REPORTS)
+            run = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args],
+                                 cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8")
+            self.assertEqual(run.returncode, code, run.stderr)
+            if rule == 57:
+                self.assertIn("Départ simulé — J+57 | Départ initial — J+60", run.stdout)
+                self.assertIn("Marge minimale +48 h", run.stdout)
+            else:
+                data = json.loads(run.stdout)
+                self.assertEqual(data["minimum_margin_hours"], margin)
+                self.assertEqual(data["worst_validity_days"], 45)
+                self.assertEqual(data["first_attempt_override"], {"original": 60, "simulated": rule})
+                shown = f"{margin:+d}".replace("-", "−")
+                self.assertIn(f"| {shown} h | {code} |", REPORTS)
 
     def check_delivery_summary_table(self):
         guide = PAGES["docs/livraison.md"]

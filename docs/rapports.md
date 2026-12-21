@@ -61,6 +61,24 @@ Le code de retour est **1**. Le rapport décrit le calendrier initial et l’alt
 
 L’objet `scenario` contient les six paramètres utilisés pour la simulation. L’option `--compare` ajoute `two_thirds` et `gain_hours`. Pour retrouver les limites de départ et le détail des tentatives, consultez le [guide des calendriers](calendriers.md).
 
+### Simuler un autre départ
+
+Avec cinq échecs quotidiens, un départ à J+43 donne le même résultat que la règle des deux tiers sur 64 jours. Pour voir ce qui change sur 45 jours, lancez ces commandes séparément.
+
+```sh
+python3 -m renewmargin examples/late.json --first-attempt 43 --also-days 45 --summary --json
+python3 -m renewmargin examples/late.json --first-attempt two_thirds --also-days 45 --summary --json
+```
+
+| Règle simulée | Départ sur 45 jours | Déploiement | Marge minimale | Code |
+|---|---|---|---|---|
+| 43 | J+43 | J+48 | −72 h | 1 |
+| two_thirds | J+30 | J+35 | +240 h | 0 |
+
+Le premier bilan contient `"first_attempt_override": {"original": 60, "simulated": 43}`. Le second conserve la chaîne `"two_thirds"` et recalcule le jour pour chaque durée. Retirez `--summary` pour retrouver cet objet dans chaque résultat et lire la règle appliquée dans `scenario.first_attempt`.
+
+Utilisez `--first-attempt` une seule fois avec un jour entier positif ou nul écrit avec 1 à 18 chiffres (J+0 est le jour de l’émission) ou avec `two_thirds`. Le scénario initial doit rester valide. Avec `--failures`, les deux modifications s’appliquent ensemble. Avec `--compare`, le code de sortie décrit le départ simulé, même si la comparaison aux deux tiers réussit. En Python, passez `first_attempt=43` ou `first_attempt="two_thirds"` à `Report`.
+
 ### Simuler un autre nombre d’échecs
 
 ```sh
@@ -87,7 +105,7 @@ python3 -m renewmargin examples/control.json --also-days 64,45 --summary --compa
 
 Le bilan conserve le même format pour une ou plusieurs durées. Le fichier compte comme première durée. Le champ `accepted` indique combien de durées passent le contrôle sur `total`. Le verdict `passed` vaut `true` si toutes passent. Dans cet exemple, une seule durée sur trois passe. La marge la plus faible (`minimum_margin_hours`) vaut −480 h pour une validité de 45 jours (`worst_validity_days`).
 
-En cas d’égalité, le bilan retient la première durée rencontrée. Avec `--compare`, l’objet `two_thirds` reprend les mêmes compteurs pour l’autre règle de départ. La règle de départ du fichier et le nombre d’échecs simulé déterminent le code de sortie. Le bilan ne contient pas le tableau `results`. Pour demander le plan ou le détail des tentatives, retirez `--summary` avant d’ajouter `--plan` ou `--attempts`.
+En cas d’égalité, le bilan retient la première durée rencontrée. Avec `--compare`, l’objet `two_thirds` reprend les mêmes compteurs pour l’autre règle de départ. La règle de départ et le nombre d’échecs retenus pour la simulation déterminent le code de sortie. Le bilan ne contient pas le tableau `results`. Pour demander le plan ou le détail des tentatives, retirez `--summary` avant d’ajouter `--plan` ou `--attempts`.
 
 ## Conserver le rapport de plusieurs durées
 

@@ -213,7 +213,13 @@ Copiez [examples/late.json](examples/late.json) sous le nom `mon-scenario.json` 
 
 Utilisez un objet JSON UTF-8 de 64 Kio au maximum. Les nombres doivent être des entiers de 18 chiffres au plus. Les clés inconnues ou répétées, les booléens et les valeurs négatives sont refusés.
 
-Lancez `python3 -m renewmargin mon-scenario.json --plan`. Avec les valeurs ci-dessus, le dernier départ possible est **J+57**. Avancez `first_attempt` à 57 et relancez la commande. Vous obtenez exactement **+48 h** et le code **0**.
+Lancez `python3 -m renewmargin mon-scenario.json --plan`. Avec les valeurs ci-dessus, le dernier départ possible est **J+57**. Testez ce jour sans modifier le fichier.
+
+```sh
+python3 -m renewmargin examples/late.json --first-attempt 57 --summary
+```
+
+Le rapport indique le départ simulé à J+57 et le départ initial à J+60. Vous obtenez exactement **+48 h** et le code **0**. Remplacez 57 par 58 pour constater qu’il reste seulement **+24 h** et que le code passe à **1**. Le [guide des rapports](docs/rapports.md#simuler-un-autre-départ) montre comment tester une règle de départ sur plusieurs durées.
 
 Si la première tentative doit rester à J+60, repartez du fichier initial. Le plan indique un intervalle maximal de **9 h** entre les essais. Avec `interval_hours` à 9, la même commande renvoie **0** avec **+51 h** de marge. Passez à 10 pour voir la marge tomber à **+46 h** et le code passer à **1**. Le [guide des calendriers](docs/calendriers.md) détaille les calculs.
 
