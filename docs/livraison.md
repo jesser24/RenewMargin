@@ -131,7 +131,7 @@ L’exemple doit indiquer une marge de **+384 h** et un dernier départ possible
 
 Pour consulter l’aide sans créer ni remplacer l’archive, lancez `python3 tools/build_zipapp.py --help`. Le script construit l’archive uniquement sans argument. Une option inconnue ou un nom de destination produit le code **2** et laisse les fichiers intacts.
 
-Si la construction renvoie **1**, vérifiez la présence des modules dans `renewmargin/`, leur encodage UTF-8, leur syntaxe Python et les droits d’écriture dans `dist/`. Une erreur de lecture ou de compilation laisse la version précédente en place. Attendez une construction réussie avant de distribuer le fichier.
+Si la construction renvoie **1**, vérifiez la présence des modules dans `renewmargin/`, leur encodage UTF-8, leur syntaxe Python et les droits d’écriture dans `dist/`. Le script compile les sources en mémoire et relit le fichier temporaire avant de remplacer l’archive. Une erreur de compilation ou une écriture incomplète laisse la version précédente en place. Attendez une construction réussie avant de distribuer le fichier.
 
 Copiez seulement `renewmargin.pyz` et le scénario JSON de votre choix dans un nouveau dossier. Si vous avez copié `adjusted.json`, ouvrez un terminal dans ce dossier et lancez la commande suivante.
 
@@ -152,6 +152,24 @@ renewmargin/report.py
 ```
 
 Les tests vérifient la liste des fichiers puis comparent leur contenu aux sources du paquet après conversion des fins de ligne en LF.
+
+## Contrôler une archive sans la remplacer
+
+Après un changement de branche ou une mise à jour du dépôt, revenez à la racine du projet. Pour savoir si vous devez reconstruire `dist/renewmargin.pyz`, lancez la commande suivante.
+
+```sh
+python3 -I -S tools/build_zipapp.py --check
+```
+
+Sous PowerShell, utilisez `py -3 -I -S tools/build_zipapp.py --check`. Le script reproduit l’archive en mémoire à partir des sources locales et compare les octets. Il ne lance pas l’archive, ne modifie aucun fichier dans `dist/` et ne crée pas ce dossier s’il manque.
+
+| Code | Résultat et action |
+| --- | --- |
+| 0 | `OK: archive matches local sources.` indique que la copie correspond aux sources locales. |
+| 1 | Le fichier manque, diffère ou la comparaison a échoué. Vérifiez le message et la révision du dépôt avant de reconstruire avec `python3 -I -S tools/build_zipapp.py`. |
+| 2 | La syntaxe est incorrecte. Utilisez `--check` seul, sans chemin supplémentaire. |
+
+Ce contrôle rapide porte sur le fichier du dossier `dist` du répertoire courant. Pour tester le comportement du programme et vérifier une copie située ailleurs, suivez la procédure ci-dessous.
 
 ## Vérifier le fichier à distribuer
 

@@ -41,6 +41,7 @@ class ReadmeTests(unittest.TestCase):
                         self.assertIn(anchor, anchors)
 
     def test_quickstart_commands_agree(self):
+        self.check_archive_instructions()
         for language, launcher in (("sh", "python3"), ("powershell", "py -3")):
             with self.subTest(language=language):
                 commands = re.findall(r"```" + language + r"\n(.*?)```", README, re.DOTALL)[0]
@@ -64,6 +65,20 @@ class ReadmeTests(unittest.TestCase):
         summary = json.loads(piped.stdout)
         self.assertIs(summary["passed"], True)
         self.assertEqual(summary["minimum_margin_hours"], 384)
+
+    def check_archive_instructions(self):
+        guide = PAGES["docs/livraison.md"]
+        args = ["-I", "-S", "tools/build_zipapp.py", "--check"]
+        for page in (README, guide):
+            self.assertIn("python3 " + " ".join(args), page)
+        self.assertIn("py -3 " + " ".join(args), guide)
+        # Use a private working directory so the test cannot replace a user's build.
+        with tempfile.TemporaryDirectory() as folder:
+            command = [sys.executable, "-I", "-S", ROOT / "tools/build_zipapp.py"]
+            subprocess.run(command, cwd=folder, capture_output=True, timeout=10, check=True)
+            run = subprocess.run([*command, "--check"], cwd=folder, capture_output=True,
+                                 timeout=10, check=True, encoding="utf-8")
+            self.assertIn(f"`{run.stdout.strip()}`", guide)
 
     def test_walkthrough_changes_one_parameter_at_a_time(self):
         for failures, expected_status in ((2, 0), (3, 1)):

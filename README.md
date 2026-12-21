@@ -57,6 +57,8 @@ python3 -I -S dist/renewmargin.pyz examples/adjusted.json
 
 La dernière ligne doit à nouveau indiquer une marge de **+384 h**. Pour les exemples suivants, remplacez `python3 -m renewmargin` par `python3 -I -S dist/renewmargin.pyz` et conservez les arguments.
 
+Après une mise à jour des sources, lancez `python3 -I -S tools/build_zipapp.py --check` pour savoir si l’archive du dossier `dist` est à jour. Ce [contrôle rapide](docs/livraison.md#contrôler-une-archive-sans-la-remplacer) laisse le fichier intact. Utilisez le contrôle de livraison pour exécuter les tests avant distribution.
+
 ## Reproduire le retard puis comparer les calendriers
 
 ```sh
