@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TextIO
 
 from .config import MAX_DIGITS, load_scenario
-from .model import Plan, Result, Scenario, attempts, plan, simulate
+from .model import Plan, Result, Scenario, Summary, attempts, plan, simulate, summarize
 
 
 OUTPUT_ERROR = 3
@@ -117,7 +117,33 @@ def _render(case: Scenario, options: argparse.Namespace) -> str:
     return "\n".join(lines)
 
 
+def _summary_line(label: str, stats: Summary) -> str:
+    verdict = "OK" if stats.passed else "ÉCHEC"
+    return (f"{label} | {verdict} | Acceptés {stats.accepted}/{stats.total} | "
+            f"Marge minimale {stats.minimum_margin_hours:+d} h "
+            f"pour {stats.worst_validity_days} j")
+
+
+def _write_summary(cases: list[Scenario], options: argparse.Namespace, out: TextIO) -> bool:
+    original = summarize(cases)
+    other = None
+    if options.compare:
+        other = summarize(replace(case, first_attempt="two_thirds") for case in cases)
+    if options.json:
+        report = asdict(original)
+        if other is not None:
+            report["two_thirds"] = asdict(other)
+        print(json.dumps(report, sort_keys=True), file=out)
+    else:
+        print(_summary_line("Fichier", original), file=out)
+        if other is not None:
+            print(_summary_line("Deux tiers", other), file=out)
+    return original.passed
+
+
 def _write_reports(cases: list[Scenario], options: argparse.Namespace, out: TextIO) -> bool:
+    if options.summary:
+        return _write_summary(cases, options, out)
     # Validate all inputs before this point. The sorted JSON envelope puts the
     # verdict first, so compute it cheaply without retaining rendered reports.
     accepted = sum(simulate(case).passed for case in cases)
@@ -196,11 +222,13 @@ class _Parser(argparse.ArgumentParser):
                 self.fail("--also-days attend une liste de durées, par exemple 64,45.")
             if option == "--output":
                 self.fail("--output attend le nom d’un nouveau fichier.")
-            if option in ("--json", "--compare", "--plan", "--attempts"):
+            if option in ("--json", "--compare", "--plan", "--attempts", "--summary"):
                 self.fail(f"L’option {option} ne prend aucune valeur.")
             self.error()
         if extra:
             self.fail("Argument en trop ou option inconnue. Consultez --help.")
+        if args.summary and (args.plan or args.attempts):
+            self.fail("Retirez --summary pour afficher --plan ou --attempts.")
         if args.output is not None and (len(args.output) != 1 or not args.output[0]):
             self.fail("Indiquez un seul nom de fichier non vide avec --output.")
         return args
@@ -213,6 +241,8 @@ def main(argv=None) -> int:
     parser = _Parser(json_errors="--json" in options)
     parser.add_argument("scenario", type=Path, help="fichier JSON local")
     parser.add_argument("--json", action="store_true", help="sortie JSON")
+    parser.add_argument("--summary", action="store_true",
+                        help="résumer les verdicts et la marge minimale, sans --plan ni --attempts")
     parser.add_argument("--compare", action="store_true",
                         help="comparer aux deux tiers sans changer le verdict principal")
     parser.add_argument("--plan", action="store_true",

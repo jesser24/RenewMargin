@@ -38,6 +38,14 @@ class DurationTests(unittest.TestCase):
                          [600, 384, 240])
         self.assertEqual([row["plan"]["latest_start_day"] for row in cases], [83, 57, 38])
         self.assertTrue(all(row["success_hour"] == 1560 for row in cases))
+        short = run_case("control", "64,45", "--summary", "--json", "--compare")
+        self.assertEqual(short.returncode, run.returncode)
+        self.assertEqual(json.loads(short.stdout), {
+            "accepted": 1, "total": 3, "passed": False,
+            "minimum_margin_hours": -480, "worst_validity_days": 45,
+            "two_thirds": {"accepted": 3, "total": 3, "passed": True,
+                           "minimum_margin_hours": 240, "worst_validity_days": 45},
+        })
 
     def test_original_failure_cannot_be_omitted(self):
         run = run_case("late", "90", "--json")
@@ -69,13 +77,19 @@ class DurationTests(unittest.TestCase):
                 self.assertIn("error", json.loads(run.stderr))
 
     def test_outputs_repeat_exactly(self):
-        for options in (["--compare"], ["--plan", "--json"]):
+        for options in (["--compare"], ["--plan", "--json"], ["--summary", "--compare"],
+                        ["--summary", "--json"]):
             first = run_case("control", "64,45", *options)
             second = run_case("control", "64,45", *options)
             self.assertEqual(first.returncode, 1)
             self.assertEqual(first.stdout, second.stdout)
             self.assertEqual(first.stderr, second.stderr)
-            if "--json" not in options:
+            if "--summary" in options and "--json" not in options:
+                self.assertEqual(first.stdout.splitlines(), [
+                    "Fichier | ÉCHEC | Acceptés 1/3 | Marge minimale -480 h pour 45 j",
+                    "Deux tiers | OK | Acceptés 3/3 | Marge minimale +240 h pour 45 j",
+                ])
+            elif "--json" not in options:
                 self.assertIn("Bilan — 1/3 calendriers acceptés", first.stdout)
                 self.assertIn("Validité de 45 jours", first.stdout)
 

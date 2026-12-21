@@ -154,6 +154,9 @@ class DiagnosticsTests(unittest.TestCase):
             ([], "fichier"),
             ([VALID, "--also-days"], "--also-days"),
             ([VALID, "--compare=yes"], "--compare"),
+            ([VALID, "--summary=yes"], "--summary"),
+            ([VALID, "--summary", "--plan"], "--summary"),
+            ([VALID, "--attempts", "--summary"], "--summary"),
             ([VALID, "second.json"], "en trop"),
             ([VALID, "--typo"], "--help"),
         ):
