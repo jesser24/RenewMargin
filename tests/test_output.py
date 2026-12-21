@@ -38,7 +38,7 @@ class OutputTests(unittest.TestCase):
         self.file = self.folder / "rapport détaillé.json"
 
     def test_file_matches_stdout_for_each_format_and_verdict(self):
-        self.check_failure_overrides()
+        self.check_combined_overrides()
         self.check_start_overrides()
         for scenario, code in ((VALID, 0), (LATE, 1)):
             for mode in ([], ["--json"]):
@@ -74,25 +74,32 @@ class OutputTests(unittest.TestCase):
                     self.assertNotIn("failure_override", data)
                     self.assertEqual(source.first_attempt, 60)
 
-    def check_failure_overrides(self):
-        """Compare a saved simulation to editing only failures in a temporary copy."""
+    def check_combined_overrides(self):
+        """Check each simulation against a temporary copy with those inputs."""
         edited = self.folder / "copy.json"
+        variants = [(n, None) for n in (0, 2, 3, 5, 19, 20)]
+        variants.extend([(0, 0), (3, 59), (5, "two_thirds"), (2, 10**18 - 1)])
         for name in ("late", "adjusted", "below", "expiry"):
             source = ROOT / "examples" / f"{name}.json"
             original = json.loads(source.read_bytes())
-            for count in (0, 2, 3, 5, 19, 20):
-                edited.write_text(json.dumps(original | {"failures": count}), encoding="utf-8")
+            for count, start in variants:
+                changes = {"failures": count}
+                overrides = ["--failures", str(count)]
+                if start is not None:
+                    changes["first_attempt"] = start
+                    overrides.extend(["--first-attempt", str(start)])
+                edited.write_text(json.dumps(original | changes), encoding="utf-8")
                 for flags in (["--summary"], ["--plan", "--attempts"]):
-                    with self.subTest(name=name, failures=count, flags=flags):
+                    with self.subTest(name=name, failures=count, start=start, flags=flags):
                         options = ["--json", "--compare", "--also-days", "90,45", *flags]
                         with redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
                             expected = main([str(edited), *options])
-                            actual = main([str(source), "--failures", str(count), *options,
+                            actual = main([str(source), *overrides, *options,
                                            "--output", str(self.file)])
                         self.assertEqual(err.getvalue(), "")
                         self.assertIn(expected, (0, 1))
                         self.assertEqual(actual, expected)
-                        report = Report(source=load_scenario(source), failures=count,
+                        report = Report(source=load_scenario(source), failures=count, first_attempt=start,
                                         json=True, compare=True, also_days=(90, 45),
                                         summary="--summary" in flags, plan="--plan" in flags,
                                         attempts="--attempts" in flags)
@@ -100,12 +107,17 @@ class OutputTests(unittest.TestCase):
                         self.assertIs(report.write(sink), expected == 0)
                         self.assertEqual(sink.getvalue(), self.file.read_text(encoding="utf-8"))
                         self.assertEqual(report.source.failures, original["failures"])
+                        self.assertEqual(report.source.first_attempt, original["first_attempt"])
                         saved = json.loads(self.file.read_bytes())
                         self.file.unlink()
                         for item in saved.get("results", [saved]):
                             self.assertEqual(item.pop("failure_override"),
                                              {"original": original["failures"], "simulated": count})
+                            if start is not None:
+                                self.assertEqual(item.pop("first_attempt_override"),
+                                                 {"original": original["first_attempt"], "simulated": start})
                         self.assertEqual(saved, json.loads(out.getvalue()))
+            self.assertEqual(json.loads(source.read_bytes()), original)
 
     def test_scenario_and_prior_reports_cannot_be_overwritten(self):
         scenario = self.folder / "scenario.json"
@@ -164,6 +176,17 @@ class OutputTests(unittest.TestCase):
         broken = self.folder / "bad-count.json"
         # A supplied count must never repair a missing or malformed input implicitly.
         original = json.loads(VALID.read_bytes())
+        for value in (None, -1, True, 2.5, "57", "invalid", 10**18):
+            data = original | {"first_attempt": value}
+            if value is None:
+                del data["first_attempt"]
+            broken.write_text(json.dumps(data), encoding="utf-8")
+            with self.subTest(start=value):
+                run = invoke(broken, "--first-attempt", "57", "--output", self.file, "--json")
+                self.assertEqual(run.returncode, 2)
+                self.assertFalse(run.stdout)
+                self.assertIn("error", json.loads(run.stderr))
+                self.assertFalse(self.file.exists())
         for value in (None, -1, True, 2.5, "2", 10**18):
             data = original.copy()
             if value is None:
