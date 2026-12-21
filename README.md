@@ -128,6 +128,21 @@ Deux tiers | OK | Acceptés 3/3 | Marge minimale +240 h pour 45 j
 
 Le calendrier du fichier passe seulement pour 90 jours. La commande renvoie **1**. Retirez `--summary` pour voir chaque chronologie ou ajoutez `--json` pour exploiter le bilan en intégration continue.
 
+### Trouver le premier jour qui passe le contrôle
+
+Le fichier `late.json` fixe la validité à 64 jours. Ajoutez toutes les durées de 65 à 68 jours, bornes incluses, pour comparer cinq validités au total.
+
+```sh
+python3 -m renewmargin examples/late.json --also-days 65..68 --summary --compare
+```
+
+```console
+Fichier | ÉCHEC | Acceptés 2/5 | Marge minimale -24 h pour 64 j
+Deux tiers | OK | Acceptés 5/5 | Marge minimale +384 h pour 64 j
+```
+
+Retirez `--summary` pour voir chaque durée. Le départ à J+60 conduit à un déploiement à J+65. Il reste 24 h pour une validité de 66 jours et **48 h pour 67 jours**. Seules les validités de 67 et 68 jours passent le contrôle initial. Le code de sortie est donc **1**. Le [guide des calendriers](docs/calendriers.md#ajouter-une-plage-de-validités) précise comment combiner plusieurs plages.
+
 ### Tester une seule autre durée
 
 Avec `--validity-days`, vous remplacez la durée du fichier pour cette simulation. Avec `--also-days`, vous ajoutez des durées au contrôle. Le choix change le code de sortie.

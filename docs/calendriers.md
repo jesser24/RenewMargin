@@ -107,3 +107,15 @@ Utilisez des entiers strictement positifs de 18 chiffres au plus. Indiquez `--va
 Le message indique la position de la durée à corriger. Le décompte commence à 1 et continue d’une option `--also-days` à l’autre, sans inclure la première durée testée. Pour `control.json` avec `--also-days 64,45 --also-days 30,064`, la position 4 répète les 64 jours de la position 1. Retirez `,064` pour poursuivre avec les trois durées distinctes.
 
 Pour conserver ces résultats, consultez le [guide des rapports](rapports.md).
+
+### Ajouter une plage de validités
+
+Écrivez `65..68` pour tester 65, 66, 67 et 68 jours, dans cet ordre. Vous pouvez mélanger des valeurs isolées et des plages. Avec le scénario de 64 jours, la commande suivante teste 64, 45, 65, 66, 67, 68 puis 90 jours.
+
+```sh
+python3 -m renewmargin examples/late.json --also-days 45,65..68 --also-days 90 --json
+```
+
+Chaque borne doit être un entier positif de 18 chiffres au plus. Une plage peut contenir un seul jour, comme `67..67`. Les plages décroissantes sont refusées. Pour limiter la taille des rapports, toutes les plages réunies peuvent ajouter au maximum **366 durées** par commande. Les valeurs isolées ne consomment pas ce quota.
+
+Le numéro affiché dans un diagnostic compte les jours après développement des plages. Avec `--also-days 65..67,67..69`, la position 4 répète le jour 67. Utilisez `65..69` pour éviter ce chevauchement. Si vous testez déjà 64 jours via le fichier, commencez la plage à 65 pour ne pas inclure 64 deux fois. Une erreur renvoie **2** avant la création du rapport.

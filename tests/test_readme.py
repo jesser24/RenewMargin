@@ -227,6 +227,24 @@ class ReadmeTests(unittest.TestCase):
         self.assertEqual(relative.splitlines()[-1], "Variation de marge +408 h")
 
     def test_duration_table_and_exit_codes(self):
+        for page, flags, days in (
+            (README, ["--also-days", "65..68", "--summary", "--compare"], None),
+            (CALENDARS, ["--also-days", "45,65..68", "--also-days", "90", "--json"],
+             [64, 45, 65, 66, 67, 68, 90]),
+        ):
+            args = ["examples/late.json", *flags]
+            self.assertIn("python3 -m renewmargin " + " ".join(args), page)
+            run = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args],
+                                 cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8")
+            self.assertEqual(run.returncode, 1, run.stderr)
+            self.assertFalse(run.stderr)
+            if days is None:
+                self.assertIn("```console\n" + run.stdout + "```", page)
+            else:
+                rows = json.loads(run.stdout)["results"]
+                self.assertEqual([r["scenario"]["validity_days"] for r in rows], days)
+                self.assertEqual([r["passed"] for r in rows], [d >= 67 for d in days])
+
         args = ["examples/control.json", "--also-days", "64,45", "--summary", "--compare"]
         command = "python3 -m renewmargin " + " ".join(args)
         self.assertIn(command, README)
