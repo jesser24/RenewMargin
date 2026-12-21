@@ -136,6 +136,15 @@ class _Parser(argparse.ArgumentParser):
         return args
 
 
+def _create_output(path: str):
+    """Keep path decoding errors separate from report generation failures."""
+    try:
+        return open(path, "x", encoding="utf-8")
+    except ValueError:
+        # Embedded NUL and filenames that cannot be encoded on this platform.
+        raise OSError(errno.EINVAL, "invalid destination") from None
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     # After the option terminator a file can literally be named --json.
@@ -202,7 +211,7 @@ def main(argv=None) -> int:
     try:
         if args.output:
             # Exclusive creation after all validation. Never check existence then truncate.
-            with open(args.output[0], "x", encoding="utf-8") as out:
+            with _create_output(args.output[0]) as out:
                 passed = write(out)
         else:
             if sys.stdout is None or getattr(sys.stdout, "closed", False):
@@ -214,6 +223,8 @@ def main(argv=None) -> int:
         message = "Écriture du schéma impossible" if args.schema else "Écriture du rapport impossible"
         if isinstance(exc, UnicodeEncodeError):
             message += " — utilisez un flux texte UTF-8"
+        elif exc.errno == errno.EINVAL and args.output:
+            message += " — vérifiez le nom du fichier de destination"
         elif exc.errno == errno.ENOSPC:
             message += " — espace insuffisant"
         elif exc.errno == errno.ENAMETOOLONG:

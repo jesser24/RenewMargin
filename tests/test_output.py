@@ -322,6 +322,16 @@ class OutputTests(unittest.TestCase):
         self.assertTrue(json.loads(run.stderr)["error"])
         self.assertEqual(dest.parent.read_bytes(), b"original")
 
+        # A Python caller can supply a filename the shell cannot pass.
+        for args in ([str(VALID)], [str(LATE)], ["--schema"]):
+            with self.subTest(args=args), redirect_stderr(StringIO()) as err, \
+                    redirect_stdout(StringIO()) as out:
+                self.assertEqual(main([*args, "--output", "synthetic\0name", "--json"]), 3)
+                self.assertFalse(out.getvalue())
+                error = json.loads(err.getvalue())["error"]
+                self.assertIn("destination", error)
+                self.assertNotIn("synthetic", error)
+
         # Hosts map path failures differently. Exercise each errno directly.
         for number, hint in ((errno.ENOTDIR, "pas un dossier"), (errno.EROFS, "lecture seule"),
                              (errno.ENAMETOOLONG, "raccourcissez"), (errno.EISDIR, "nom de fichier")):
