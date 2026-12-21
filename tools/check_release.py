@@ -39,6 +39,17 @@ EXPECTED_DETAILS = {
     "below": (455, (None, 65), (None, 15)),
     "expiry": (408, (None, 66), (None, 18)),
 }
+# Hours from issuance, independent of the chosen first attempt and retry count.
+# Each pair gives the last allowed success and the last allowed deployment.
+EXPECTED_DEADLINES = {
+    "control": (2112, 2112),
+    "late": (1488, 1488),
+    "adjusted": (1488, 1488),
+    "short": (1032, 1032),
+    "boundary": (1440, 1488),
+    "below": (1439, 1488),
+    "expiry": (1392, 1488),
+}
 
 
 class CheckError(Exception):
@@ -77,7 +88,7 @@ def execute(command, cwd):
                           env=child_environment())
 
 
-def check_plan(label, report, expected_limits, margin):
+def check_plan(label, report, expected_limits, margin, deadlines):
     interval, minimum_days = expected_limits
     limits = report.get("plan")
     if (not isinstance(limits, dict) or "max_interval_hours" not in limits
@@ -91,6 +102,10 @@ def check_plan(label, report, expected_limits, margin):
     if (type(limits.get("min_validity_days")) is not int
             or limits["min_validity_days"] != minimum_days):
         raise CheckError(f"{label}: incorrect minimum validity")
+    for field, expected in zip(("latest_success_hour", "latest_deployment_hour"),
+                               deadlines, strict=True):
+        if type(limits.get(field)) is not int or limits[field] != expected:
+            raise CheckError(f"{label}: incorrect {field}")
 
 
 def check_response(name, run, as_json):
@@ -133,8 +148,9 @@ def check_response(name, run, as_json):
                 or type(data.get("gain_hours")) is not int
                 or data["gain_hours"] != other_margin - margin):
             raise CheckError(f"{name}: incorrect two-thirds comparison")
-        check_plan(name, data, limits, margin)
-        check_plan(f"{name} two-thirds", other, other_limits, other_margin)
+        deadlines = EXPECTED_DEADLINES[name]
+        check_plan(name, data, limits, margin, deadlines)
+        check_plan(f"{name} two-thirds", other, other_limits, other_margin, deadlines)
 
 
 def check_examples(folder):

@@ -16,6 +16,8 @@ Pour chacun des huit exemples du README, le script vérifie la sortie texte par 
 
 Pour les sept entrées valides, le contrôle compare aussi le JSON à des valeurs de référence indépendantes du simulateur. Par exemple, `late.json` doit donner une marge de +384 h aux deux tiers et un gain de 408 h. Le plan initial indique un intervalle maximal de 9 h et 72 h à gagner. Le plan aux deux tiers indique un intervalle maximal de 91 h et aucune heure à gagner. Quand la première tentative réussit, le champ `max_interval_hours` doit être présent et valoir `null` dans les deux plans.
 
+Le contrôle vérifie les deux heures limites dans chaque plan. Avec `below.json`, le renouvellement doit réussir au plus tard 1 439 h après l’émission et le déploiement doit se terminer au plus tard à 1 488 h. Changer le jour de la première tentative laisse ces deux limites inchangées.
+
 Le contrôle limite les imports des sous-processus de simulation au projet et à la bibliothèque standard. Il garde le mode de recherche sécurisé de Python actif et ignore les chemins de modules externes. Le chemin du dépôt doit pouvoir tenir dans une seule entrée de `PYTHONPATH`. Évitez les deux-points dans les noms de dossiers sous Linux et macOS et les points-virgules sous Windows.
 
 Les tests rejouent aussi les huit exemples avec le module et l’archive sous surveillance des événements Python `socket.*`. Ils vérifient dans les mêmes conditions que la comparaison détaillée de `late.json` donne un rapport identique à l’écran et dans un fichier créé avec `--output`. Une tentative détectée fait échouer le test, même si le programme intercepte l’erreur. Cette vérification couvre les appels signalés par Python. Le système d’exploitation peut appliquer des restrictions réseau supplémentaires.
