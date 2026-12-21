@@ -174,6 +174,15 @@ def _write_reports(base: Scenario, days: list[int], options: argparse.Namespace,
     return passed
 
 
+def _unsigned(token: str, location: str) -> int:
+    """Parse bounded CLI integers without reflecting arbitrary text in diagnostics."""
+    if not (token.isascii() and token.isdecimal()):
+        raise ValueError(f"{location} — utilisez les chiffres de 0 à 9 sans espaces")
+    if len(token) > MAX_DIGITS:
+        raise ValueError(f"{location} — {MAX_DIGITS} chiffres au maximum")
+    return int(token)
+
+
 def _validities(base: Scenario, extra: list[str] | None) -> list[int]:
     """Validate all durations before opening the output, preserving input order."""
     if extra is None:
@@ -184,11 +193,7 @@ def _validities(base: Scenario, extra: list[str] | None) -> list[int]:
         location = f"--also-days, position {position}"
         if not token:
             raise ValueError(f"{location} — durée manquante")
-        if not (token.isascii() and token.isdecimal()):
-            raise ValueError(f"{location} — utilisez les chiffres de 0 à 9 sans espaces")
-        if len(token) > MAX_DIGITS:
-            raise ValueError(f"{location} — {MAX_DIGITS} chiffres au maximum")
-        days = int(token)
+        days = _unsigned(token, location)
         if not days:
             raise ValueError(f"{location} — indiquez au moins un jour")
         if days == base.validity_days:

@@ -79,7 +79,7 @@ class DurationTests(unittest.TestCase):
 
     def test_invalid_list_has_no_partial_report(self):
         for days in ("", "90", "64,64", "0", "7.5", "64,", "64,,45", "2e3",
-                     "9" * 19, "3,-2", "2, 3", "０１"):
+                     "9" * 19, "3,-2", "2, 3", "０１", "+1", "1_0", "7\t", "²", "٠١"):
             with self.subTest(days=days):
                 run = run_case("control", days, "--json")
                 self.assertEqual(run.returncode, 2)
@@ -133,6 +133,9 @@ class DurationTests(unittest.TestCase):
                 self.assertEqual(len(error.splitlines()), 1)
 
     def test_maximum_digit_count_is_accepted(self):
+        padded = run_case("control", "0" * 17 + "1", "--json")
+        self.assertEqual(padded.returncode, 1, padded.stderr)
+        self.assertEqual(json.loads(padded.stdout)["results"][1]["scenario"]["validity_days"], 1)
         days = "9" * 18
         run = run_case("adjusted", days, "--json")
         self.assertEqual(run.returncode, 0, run.stderr)
