@@ -114,6 +114,15 @@ class DurationTests(unittest.TestCase):
                 self.assertIn("Validité de 45 jours", first.stdout)
 
     def test_repeated_options_accumulate_in_order(self):
+        for flags in ([], ["--json", "--plan", "--attempts"], ["--summary", "--json"]):
+            with self.subTest(flags=flags):
+                compact = run_case("control", "45,064..068", "--also-days", "95..95",
+                                   "--compare", *flags)
+                expanded = run_case("control", "45,64,65,66,67,68,95", "--compare", *flags)
+                self.assertEqual(compact.returncode, 1)
+                self.assertFalse(compact.stderr)
+                self.assertEqual(compact.stdout, expanded.stdout)
+
         run = run_case("control", "64", "--also-days", "95,96", "--json")
         self.assertEqual(run.returncode, 1)
         result = json.loads(run.stdout)

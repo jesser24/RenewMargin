@@ -12,6 +12,7 @@ from .report import SIMULATION_FIELDS, Report, validate_durations, validate_over
 
 
 OUTPUT_ERROR = 3
+MAX_RANGE_DAYS = 366
 
 
 def _diagnose(message: str, as_json: bool, *, prefix: str = "") -> None:
@@ -54,11 +55,27 @@ def _simulation_values(args: argparse.Namespace) -> dict[str, int | str]:
 def _validities(extra: list[str] | None) -> tuple[int, ...]:
     tokens = (token for group in extra or () for token in group.split(","))
     days = []
-    for position, token in enumerate(tokens, start=1):
-        location = f"--also-days, position {position}"
+    # Only compact ranges amplify input. Preserve the existing explicit list API.
+    remaining = MAX_RANGE_DAYS
+    for token in tokens:
+        location = f"--also-days, position {len(days) + 1}"
         if not token:
             raise ValueError(f"{location} — durée manquante")
-        days.append(_unsigned(token, location))
+        start, separator, stop = token.partition("..")
+        if not separator:
+            days.append(_unsigned(token, location))
+            continue
+        if not start or not stop or ".." in stop:
+            raise ValueError(f"{location} — indiquez les deux bornes, par exemple 65..68")
+        first = _unsigned(start, location)
+        last = _unsigned(stop, location)
+        if not first or last < first:
+            raise ValueError(f"{location} — indiquez une plage croissante à partir de 1 jour")
+        count = last - first + 1
+        if count > remaining:
+            raise ValueError(f"{location} — les plages peuvent ajouter {MAX_RANGE_DAYS} durées au total")
+        remaining -= count
+        days.extend(range(first, last + 1))
     return tuple(days)
 
 
@@ -167,7 +184,7 @@ def main(argv=None) -> int:
     parser.add_argument("--validity-days", metavar="JOURS", action="append",
                         help="remplacer la validité du fichier pour cette simulation (au moins 1 jour)")
     parser.add_argument("--also-days", metavar="JOURS", action="append",
-                        help="tester aussi d’autres durées en jours, par exemple 64,45")
+                        help="ajouter des durées en jours, par exemple 45,65..68 (bornes incluses)")
     parser.add_argument("--failures", metavar="N", action="append",
                         help="simuler N échecs au lieu de la valeur du fichier, sans le modifier")
     parser.add_argument("--first-attempt", metavar="DÉPART", action="append",
