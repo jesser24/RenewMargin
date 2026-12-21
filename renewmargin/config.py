@@ -1,6 +1,9 @@
 """Decode one small, unambiguous JSON object."""
 
+import io
 import json
+import os
+import stat
 from dataclasses import fields
 from pathlib import Path
 from typing import BinaryIO
@@ -55,11 +58,19 @@ def _integer(raw):
     return int(raw)
 
 
+def _open_input(path: str, flags: int) -> int:
+    # A FIFO substituted after is_file() must not wait for a writer on POSIX.
+    return os.open(path, flags | getattr(os, "O_NONBLOCK", 0))
+
+
 def load_scenario(path: Path) -> Scenario:
     try:
         if not path.is_file():
             raise ValueError("fichier local introuvable ou non ordinaire")
-        with path.open("rb") as stream:
+        with io.open(path, "rb", opener=_open_input) as stream:
+            # The name may now refer to another object. Check the actual handle.
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise ValueError("fichier de scénario non ordinaire")
             return read_scenario(stream)
     except PermissionError:
         raise ValueError("accès refusé au fichier du scénario") from None

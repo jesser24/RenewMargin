@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from io import BytesIO
@@ -111,6 +112,14 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             load_scenario(self.path)
 
+        # Simulate a regular file replaced by a device before open().
+        from unittest.mock import patch
+        with patch.object(Path, "is_file", return_value=True), \
+                patch("renewmargin.config.read_scenario") as decode, \
+                self.assertRaisesRegex(ValueError, "non ordinaire"):
+            load_scenario(Path(os.devnull))
+        decode.assert_not_called()
+
     def test_malformed_json_reports_line_and_column(self):
         with self.assertRaisesRegex(ValueError, "ligne 3, colonne 1"):
             self.decode(b'{\n  "failures":\n}')
@@ -124,7 +133,7 @@ class ConfigTests(unittest.TestCase):
 
         self.path.write_bytes(b"{}")
         denied = PermissionError(13, "denied", "synthetic-path")
-        with patch.object(Path, "open", side_effect=denied), \
+        with patch("renewmargin.config.os.open", side_effect=denied), \
                 self.assertRaisesRegex(ValueError, "accès refusé") as failure:
             load_scenario(self.path)
         self.assertNotIn("synthetic-path", str(failure.exception))
