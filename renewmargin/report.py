@@ -5,7 +5,9 @@ import json
 from typing import TextIO
 
 from .config import MAX_DIGITS
-from .model import Plan, Result, Scenario, Summary, attempts, plan, simulate, summarize
+from .model import (
+    Plan, Result, Scenario, Summary, attempts, minimum_validity_days, plan, simulate, summarize,
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -143,8 +145,7 @@ def _text_summary(case: Scenario, result: Result, options: Report) -> list[str]:
     return lines
 
 
-def _render(case: Scenario, options: Report) -> str:
-    result = simulate(case)
+def _render(case: Scenario, result: Result, options: Report) -> str:
     if options.compare:
         alternative = replace(case, first_attempt="two_thirds")
         other = simulate(alternative)
@@ -202,25 +203,29 @@ def _write_reports(base: Scenario, days: tuple[int, ...], options: Report, out: 
     if options.summary:
         return _write_summary(base, days, options, out)
     if len(days) == 1:
-        print(_render(base, options), file=out)
-        return simulate(base).passed
-    # Only the lifetime changes, so the minimum is common to all cases.
-    # Compute the leading JSON verdict without materializing every scenario.
-    minimum = plan(base).min_validity_days
-    accepted = sum(d >= minimum for d in days)
-    passed = accepted == len(days)
+        result = simulate(base)
+        print(_render(base, result, options), file=out)
+        return result.passed
+
     cases = (replace(base, validity_days=d) for d in days)
     if options.json:
+        # The sorted JSON envelope needs its verdict before the first row.
+        # Only the lifetime changes, so the shortest one determines success.
+        passed = min(days) >= minimum_validity_days(base)
         out.write('{"passed": ' + json.dumps(passed) + ', "results": [')
         for index, case in enumerate(cases):
             if index:
                 out.write(", ")
-            out.write(_render(case, options))
+            out.write(_render(case, simulate(case), options))
         print("]}", file=out)
-    else:
-        for case in cases:
-            print(f"Validité de {case.validity_days} jours", file=out)
-            print(_render(case, options), file=out)
-            print(file=out)
-        print(f"Bilan — {accepted}/{len(days)} calendriers acceptés", file=out)
-    return passed
+        return passed
+
+    accepted = 0
+    for case in cases:
+        result = simulate(case)
+        accepted += result.passed
+        print(f"Validité de {case.validity_days} jours", file=out)
+        print(_render(case, result, options), file=out)
+        print(file=out)
+    print(f"Bilan — {accepted}/{len(days)} calendriers acceptés", file=out)
+    return accepted == len(days)
