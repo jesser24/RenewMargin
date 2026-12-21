@@ -33,7 +33,10 @@ class DiagnosticsTests(unittest.TestCase):
                 self.assertEqual(exc.exception.code, 2)
                 self.assertFalse(out.getvalue())
 
-        for args in (["--also-days", "0"], ["--also-days", "45,045"],
+        for args in (["--also-days", "1..367"], ["--also-days", "4..2"],
+                     ["--also-days", "65..67", "--also-days", "67..69"],
+                     ["--also-days", "65..67", "--validity-days", "66"],
+                     ["--also-days", "0"], ["--also-days", "45,045"],
                      ["--validity-days", "0"], ["--validity-days", "9" * 19],
                      ["--also-days", "45,090", "--validity-days", "90"],
                      ["--also-days", "7,"], ["--failures", "1.5"], ["--first-attempt", "2/3"],

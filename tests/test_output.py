@@ -285,7 +285,8 @@ class OutputTests(unittest.TestCase):
                 self.assertFalse(run.stdout)
                 self.assertIn("error", json.loads(run.stderr))
                 self.assertFalse(self.file.exists())
-        for args in ([VALID, "--also-days", "90,45,045"], [ROOT / "examples/invalid.json"],
+        for args in ([VALID, "--also-days", "63..65"], [VALID, "--also-days", "1..367"],
+                     [VALID, "--also-days", "90,45,045"], [ROOT / "examples/invalid.json"],
                      [VALID, "--failures", "2,3"], [VALID, "--failures", "0", "--failures=1"],
                      [VALID, "--failures=0", "--also-days", "45,045"],
                      [VALID, "--also-days", "90,45,045", "--summary"],

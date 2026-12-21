@@ -88,7 +88,9 @@ class DurationTests(unittest.TestCase):
                          [43 * 24, 30 * 24, 60 * 24])
 
     def test_invalid_list_has_no_partial_report(self):
-        for days in ("", "90", "64,64", "0", "7.5", "64,", "64,,45", "2e3",
+        for days in ("..67", "65..", "65..66..67", "65...66", "0..3", "68..65", "65.. 68",
+                     "65..６８", "65..1e2", "1..999999999999999999", "89..91", "65..68,68..71",
+                     "", "90", "64,64", "0", "7.5", "64,", "64,,45", "2e3",
                      "9" * 19, "3,-2", "2, 3", "０１", "+1", "1_0", "7\t", "²", "٠١"):
             with self.subTest(days=days):
                 run = run_case("control", days, "--json")
@@ -131,6 +133,13 @@ class DurationTests(unittest.TestCase):
                          [90, 64, 95, 96])
 
     def test_duplicate_across_options_rejected(self):
+        for token in ("67..69", "067", "synthetic\nprivate..70"):
+            with self.subTest(token=token):
+                conflict = run_case("control", "65..67", "--also-days", token, "--json")
+                self.assertEqual((conflict.returncode, conflict.stdout), (2, ""))
+                message = json.loads(conflict.stderr)["error"]
+                self.assertIn("position 4", message)
+                self.assertNotIn("synthetic", message)
         run = run_case("control", "64", "--also-days", "45,064", "--json")
         self.assertEqual(run.returncode, 2)
         self.assertEqual(run.stdout, "")
@@ -152,7 +161,20 @@ class DurationTests(unittest.TestCase):
                 self.assertEqual(len(error.splitlines()), 1)
 
     def test_maximum_digit_count_is_accepted(self):
+        # Check the combined range limit without restricting explicit values.
+        full = run_case("control", "101..300,91", "--also-days", "301..466", "--summary", "--json")
+        self.assertEqual(full.returncode, 0, full.stderr)
+        self.assertEqual(json.loads(full.stdout)["total"], 368)
+        excess = run_case("control", "101..300", "--also-days", "301..467", "--json")
+        self.assertEqual((excess.returncode, excess.stdout), (2, ""))
+        self.assertIn("366", json.loads(excess.stderr)["error"])
+
         maximum = 10**18 - 1
+        high = run_case("control", f"{maximum - 1}..{maximum}", "--json")
+        self.assertEqual(high.returncode, 0, high.stderr)
+        rows = json.loads(high.stdout)["results"]
+        self.assertEqual([r["scenario"]["validity_days"] for r in rows], [90, maximum - 1, maximum])
+
         run = run_case("control", "64", "--json", "--attempts", "--failures", str(maximum))
         self.assertEqual(run.returncode, 1, run.stderr)
         for row in json.loads(run.stdout)["results"]:
