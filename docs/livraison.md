@@ -40,6 +40,18 @@ Le contrôle refuse les champs JSON répétés, y compris dans les plans et les 
 
 Le contrôle valide le comportement du logiciel. Par exemple, il attend que `late.json` soit refusé avec 24 heures de retard. Pour valider le calendrier de votre équipe, ajoutez ensuite une étape distincte qui exécute `python3 -m renewmargin mon-scenario.json --json` avec votre fichier de paramètres.
 
+### Comprendre un écart entre deux exécutions
+
+Le contrôle transmet à `--stdin` les octets du fichier de référence. Il compare le code de sortie, la sortie standard et la sortie d’erreur, y compris pour le scénario invalide. Un écart de mise en forme suffit à interrompre la vérification.
+
+| Message dans `error` | Vérification à faire |
+|---|---|
+| `invalid: stdin JSON differs from file` | Comparez les diagnostics JSON sur la sortie d’erreur. Les deux commandes doivent renvoyer **2** et laisser la sortie standard vide. |
+| `schema: portable JSON changed on repeat` | Relancez deux fois `--schema` avec la même archive et comparez les deux sorties octet par octet. |
+| `schema (source): export differs from documented schema` | Comparez les valeurs et les types du JSON produit par le module avec le [schéma du dépôt](scenario.schema.json). |
+
+Pour le schéma enregistré dans le dépôt, l’ordre des clés et les fins de ligne peuvent varier. Entre le module et l’archive, l’export doit être identique à l’octet près.
+
 ### Identifier la durée qui fait échouer le contrôle
 
 Le calendrier démarre à J+60 pour deux certificats fictifs de 64 et 90 jours. Chaque échec retarde le déploiement de 24 h. Exécutez les deux commandes séparément pour observer le changement de verdict.

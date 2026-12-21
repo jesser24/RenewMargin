@@ -448,13 +448,23 @@ class ReleaseTests(TestCase):
 
     def test_success_reports_measured_count(self):
         summary = suite_counts(test_extra=7)
+        # Exercise the actual command matrix without recursively running the suite.
+        with patch.object(gate, "execute", return_value=result(0)), patch.object(
+                gate, "compare_runs", return_value=(gate.Response(0, b"", b""), 2)
+        ) as runs:
+            counts = gate.check_examples(gate.ROOT)
+        self.assertEqual(counts, (runs.call_count, 2 * runs.call_count))
+        guide = (gate.ROOT / "docs/livraison.md").read_text(encoding="utf-8")
+        for field, value in zip(("examples", "comparisons", "repeat_checks"),
+                                (len(gate.EXPECTED), *counts), strict=True):
+            self.assertIn(f"| `{field}` | {value} |", guide)
         with patch.object(gate.subprocess, "run", return_value=result(0, json.dumps(summary))), \
-                patch.object(gate, "check_examples", return_value=(18, 36)), \
+                patch.object(gate, "check_examples", return_value=counts), \
                 redirect_stdout(StringIO()) as log:
             self.assertEqual(gate.main(), 0)
             self.assertEqual(json.loads(log.getvalue()), {
                 "ok": True, "tests": summary["tests"], "tests_by_module": summary["tests_by_module"],
-                "examples": 8, "comparisons": 18, "repeat_checks": 36,
+                "examples": 8, "comparisons": 37, "repeat_checks": 74,
             })
 
 
@@ -498,7 +508,7 @@ class SuppliedArchiveTests(TestCase):
             app = folder / gate.PORTABLE_PATH
             app.parent.mkdir()
             app.write_bytes(self.reference.read_bytes())
-            return 18, 36
+            return 37, 74
 
         for payload, expected in ((self.reference.read_bytes(), 0), (b"other", 1)):
             self.candidate.write_bytes(payload)
