@@ -219,7 +219,7 @@ Dans un pipeline, récupérez le code de RenewMargin avant de lire le rapport. M
 | Lire le JSON, enregistrer le rapport ou corriger une erreur | [Rapports et diagnostics](docs/rapports.md) |
 | Exécuter le contrôle complet ou créer un fichier portable | [Tests de livraison et version portable](docs/livraison.md) |
 
-Depuis la racine du dépôt, `python3 -I -S tools/check_release.py` exécute les tests et compare le module à une archive temporaire. Le résultat attendu contient `"ok": true`. Le contrôle vérifie que le même scénario donne le même résultat depuis un fichier et avec `--stdin`. Il vérifie aussi l’export `--schema` et accepte le refus prévu de `late.json`. Pour vérifier une archive déjà construite, ajoutez `--verify-archive dist/renewmargin.pyz`.
+Depuis la racine du dépôt, `python3 -I -S tools/check_release.py` exécute les tests et compare le module à une archive temporaire. Le résultat attendu contient `"ok": true`. Le contrôle vérifie que le même scénario donne le même résultat depuis un fichier et avec `--stdin`. Il vérifie aussi l’export `--schema` et accepte le refus prévu de `late.json`. Pour vérifier une archive déjà construite, ajoutez `--verify-archive dist/renewmargin.pyz`. Attendez la fin de la construction avant de lancer ce contrôle. Si une autre tâche remplace la copie pendant les tests, relancez la vérification sur le fichier définitif.
 
 ## Décrire un scénario
 

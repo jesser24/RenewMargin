@@ -179,6 +179,8 @@ Le contrôle ordinaire construit et teste sa propre copie temporaire. Si vous av
 python3 -I -S tools/check_release.py --verify-archive dist/renewmargin.pyz
 ```
 
-Le script exécute la suite complète, puis compare le fichier indiqué à la copie testée, octet par octet. Il ne lance pas le fichier fourni et le laisse intact. Vérifiez le code **0** et la présence de `"archive_matches": true` dans le JSON. Sans cette option, le champ est absent.
+Le script vérifie d’abord que le chemin désigne un fichier ordinaire qu’il peut ouvrir en lecture. Si le fichier manque, il renvoie **1** avant de lancer les tests. Il exécute ensuite la suite complète, puis compare le fichier indiqué à la copie testée, octet par octet. Il ne lance pas le fichier fourni et le laisse intact. Vérifiez le code **0** et la présence de `"archive_matches": true` dans le JSON. Sans cette option, le champ est absent.
+
+Le message `Portable archive changed during verification` indique que le contrôle a détecté un changement du fichier, par exemple un remplacement par une autre construction, même de contenu identique. Dans une chaîne d’intégration continue, donnez à chaque construction son propre dossier. Attendez la fin de l’écriture puis relancez le contrôle sur la copie à distribuer. Le contrôle observe l’identité, la taille et les horodatages du fichier à plusieurs moments. Il ne verrouille pas le fichier.
 
 Si le code vaut **1**, lisez `error`. Pour un fichier manquant ou illisible, vérifiez le chemin et les droits de lecture. Si les fichiers diffèrent, reconstruisez l’archive depuis la révision retenue, puis vérifiez de nouveau la copie destinée à la distribution. Ce contrôle établit la correspondance avec les sources locales. Il ne garantit pas leur provenance.

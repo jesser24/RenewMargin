@@ -543,6 +543,12 @@ class SuppliedArchiveTests(TestCase):
         gate.verify_archive(self.candidate, self.reference)
         self.assertEqual(self.candidate.read_bytes(), expected)
 
+        # A timestamp change is independent of size and content.
+        with self.assertRaisesRegex(gate.CheckError, "changed during verification"):
+            with gate._open_archive(self.candidate) as (stream, _):
+                self.assertEqual(stream.read(), expected)
+                os.utime(self.candidate, (1_600_000_000, 1_600_000_000))
+
     def test_truncation_change_and_extra_data_are_rejected(self):
         data = self.reference.read_bytes()
         for content in (b"", data[:-1], data[:-1] + b"X", data + b"\0"):
@@ -555,10 +561,15 @@ class SuppliedArchiveTests(TestCase):
         for candidate in (self.candidate, self.folder):
             with self.subTest(path=candidate), self.assertRaisesRegex(gate.CheckError, "missing"):
                 gate.verify_archive(candidate, self.reference)
+            with patch.object(gate, "run_tests") as suite, redirect_stdout(StringIO()) as log:
+                self.assertEqual(gate.main(["--verify-archive", str(candidate)]), 1)
+                suite.assert_not_called()
+                self.assertIn("missing", json.loads(log.getvalue())["error"])
+                self.assertNotIn(str(candidate), log.getvalue())
 
     def test_unreadable_candidate_does_not_expose_os_message(self):
         self.candidate.write_bytes(b"test")
-        with patch.object(Path, "is_file", side_effect=PermissionError("synthetic-private")), \
+        with patch.object(Path, "stat", side_effect=PermissionError("synthetic-private")), \
                 self.assertRaisesRegex(gate.CheckError, "Cannot read") as caught:
             gate.verify_archive(self.candidate, self.reference)
         self.assertNotIn("synthetic-private", str(caught.exception))
@@ -569,6 +580,23 @@ class SuppliedArchiveTests(TestCase):
             app.parent.mkdir()
             app.write_bytes(self.reference.read_bytes())
             return 37, 74
+
+        # A concurrent rebuild can produce identical bytes at the same path.
+        def replace_copy(folder):
+            alternate = self.folder / "replacement.pyz"
+            alternate.write_bytes(self.reference.read_bytes())
+            alternate.replace(self.candidate)
+            return examples(folder)
+
+        self.candidate.write_bytes(self.reference.read_bytes())
+        with patch.object(gate, "run_tests", return_value={"example": 1}), \
+                patch.object(gate, "check_examples", side_effect=replace_copy), \
+                redirect_stdout(StringIO()) as log:
+            self.assertEqual(gate.main(["--verify-archive", str(self.candidate)]), 1)
+        failure = json.loads(log.getvalue())
+        self.assertIn("changed during verification", failure["error"])
+        self.assertNotIn("archive_matches", failure)
+        self.assertEqual(self.candidate.read_bytes(), self.reference.read_bytes())
 
         for payload, expected in ((self.reference.read_bytes(), 0), (b"other", 1)):
             self.candidate.write_bytes(payload)

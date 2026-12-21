@@ -1,9 +1,11 @@
 """Offline release check. Send progress to stderr and a JSON summary to stdout."""
 
+from contextlib import contextmanager
 from functools import partial
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import tempfile
@@ -472,18 +474,45 @@ def run_tests():
     return modules
 
 
-def verify_archive(candidate: Path, reference: Path) -> None:
-    """Compare the supplied file to the tested build without loading its code."""
-    expected = reference.read_bytes()
+def _archive_state(info):
+    """Exclude access time, which our own verification can change."""
+    if not stat.S_ISREG(info.st_mode):
+        raise CheckError("Portable archive missing or not a regular file")
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+@contextmanager
+def _open_archive(candidate: Path):
+    def opener(path, flags):
+        # A POSIX pipe substituted between stat and open must not block.
+        return os.open(path, flags | getattr(os, "O_NONBLOCK", 0))
+
     try:
-        if not candidate.is_file():
-            raise CheckError("Portable archive missing or not a regular file")
-        with candidate.open("rb") as stream:
-            # One extra byte detects trailing data without reading an unbounded file.
-            if stream.read(len(expected) + 1) != expected:
-                raise CheckError("Portable archive differs from the tested build")
+        named = _archive_state(candidate.stat())
+        with open(candidate, "rb", opener=opener) as stream:
+            before = _archive_state(os.fstat(stream.fileno()))
+            # Windows may represent a file ID differently for stat and fstat.
+            if os.name == "posix" and named != before:
+                raise CheckError("Portable archive changed during verification")
+            yield stream, (named, before)
+            if (before != _archive_state(os.fstat(stream.fileno()))
+                    or named != _archive_state(candidate.stat())):
+                raise CheckError("Portable archive changed during verification")
+    except FileNotFoundError:
+        raise CheckError("Portable archive missing or not a regular file") from None
     except OSError:
         raise CheckError("Cannot read the supplied portable archive") from None
+
+
+def verify_archive(candidate: Path, reference: Path, *, initial=None) -> None:
+    """Compare the supplied file to the tested build without loading its code."""
+    expected = reference.read_bytes()
+    with _open_archive(candidate) as (stream, current):
+        if initial is not None and current != initial:
+            raise CheckError("Portable archive changed during verification")
+        # One extra byte detects trailing data without reading an unbounded file.
+        if stream.read(len(expected) + 1) != expected:
+            raise CheckError("Portable archive differs from the tested build")
 
 
 def main(argv=()):
@@ -497,6 +526,11 @@ def main(argv=()):
         if argv and (len(argv) != 2 or argv[0] != "--verify-archive"
                      or not argv[1] or argv[1].startswith("-")):
             raise CheckError(usage)
+        if argv:
+            # Release the handle before running the suite, including on Windows.
+            candidate = Path(argv[1])
+            with _open_archive(candidate) as (stream, initial):
+                stream.read(1)
         modules = run_tests()
         stage = "portable build and examples"
         with tempfile.TemporaryDirectory() as tmp:
@@ -504,7 +538,7 @@ def main(argv=()):
             comparisons, repeats = check_examples(folder)
             if argv:
                 stage = "archive verification"
-                verify_archive(Path(argv[1]), folder / PORTABLE_PATH)
+                verify_archive(candidate, folder / PORTABLE_PATH, initial=initial)
     except (CheckError, OSError, subprocess.TimeoutExpired, ValueError) as exc:
         # OS and subprocess messages can include private paths and full commands.
         if isinstance(exc, CheckError):
