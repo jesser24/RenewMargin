@@ -14,6 +14,18 @@ from .report import Report, validate_durations, write_schema
 OUTPUT_ERROR = 3
 
 
+def _diagnose(message: str, as_json: bool, *, prefix: str = "") -> None:
+    """Keep the original exit status even if the diagnostic channel is gone."""
+    stream = sys.stderr
+    if stream is None:
+        return
+    line = json.dumps({"error": message}) if as_json else prefix + message
+    # Never fall back to stdout, which may contain a machine-readable report.
+    with suppress(OSError, ValueError):
+        stream.write(line + "\n")
+        stream.flush()
+
+
 def _unsigned(token: str, location: str) -> int:
     """Parse bounded CLI integers without reflecting arbitrary text in diagnostics."""
     if not (token.isascii() and token.isdecimal()):
@@ -136,9 +148,7 @@ def main(argv=None) -> int:
             )
             write = report.write
     except (ValueError, OSError) as exc:
-        error = str(exc)
-        print(json.dumps({"error": error}) if args.json else f"Entrée invalide — {error}",
-              file=sys.stderr)
+        _diagnose(str(exc), args.json, prefix="Entrée invalide — ")
         return 2
 
     try:
@@ -174,7 +184,7 @@ def main(argv=None) -> int:
             message += " — accès refusé"
         elif isinstance(exc, BrokenPipeError):
             message += " — canal de sortie fermé"
-        print(json.dumps({"error": message}) if args.json else message, file=sys.stderr)
+        _diagnose(message, args.json)
         return OUTPUT_ERROR
     return 0 if passed else 1
 
@@ -184,7 +194,17 @@ if __name__ == "__main__":
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
-    status = main()
+    try:
+        status = main()
+    finally:
+        # A failed buffered write may be retried at shutdown, replacing the
+        # intended status with 120. Only the standalone process owns stderr.
+        if sys.stderr is not None:
+            try:
+                sys.stderr.flush()
+            except (OSError, ValueError):
+                with suppress(OSError, ValueError):
+                    sys.stderr.close()
     if status == OUTPUT_ERROR and sys.stdout is not None:
         # Avoid a second flush at interpreter shutdown overriding the exit code.
         # Only the standalone command owns the process stream.

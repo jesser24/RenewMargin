@@ -135,6 +135,16 @@ class DiagnosticsTests(unittest.TestCase):
         from unittest.mock import patch
         from renewmargin.__main__ import main
 
+        for method in ("write", "flush"):
+            for args, status in (([str(ROOT / "examples/invalid.json")], 2),
+                                 (["--schema", "--output", str(ROOT / VALID)], 3)):
+                out, err = StringIO(), StringIO()
+                with self.subTest(method=method, status=status), redirect_stderr(err), \
+                        redirect_stdout(out), patch.object(err, method, side_effect=BrokenPipeError):
+                    self.assertEqual(main([*args, "--json"]), status)
+                    self.assertFalse(out.getvalue())
+                    self.assertFalse(err.closed)
+
         with TextIOWrapper(BytesIO(), encoding="ascii") as out, \
                 redirect_stdout(out), redirect_stderr(StringIO()) as err:
             self.assertEqual(main([str(ROOT / VALID)]), 3)
