@@ -157,6 +157,22 @@ class ReleaseTests(TestCase):
         for name in gate.EXPECTED:
             with self.subTest(name=name):
                 self.assertTrue((gate.ROOT / "examples" / f"{name}.json").is_file())
+        # A fixed day 60 and the relative rule currently give identical timelines at 90 days.
+        # A report that exchanges them would lead to the wrong choice at another lifetime.
+        for name, changes in (
+            ("control", ({"first_attempt": "two_thirds"}, {"interval_hours": 24.0},
+                         {"validity_days": 64}, {"minimum_hours": 0})),
+            ("adjusted", ({"first_attempt": 43}, {"deployment_hours": False})),
+            ("below", ({"failures": False}, {"deployment_hours": 48}, {"synthetic": 1})),
+        ):
+            run = example(name)
+            data = json.loads(run.stdout)
+            edited = [data["scenario"] | change for change in changes]
+            for scenario in [None, [], {}, *edited]:
+                with self.subTest(name=name, scenario=scenario):
+                    changed = result(run.returncode, json.dumps(data | {"scenario": scenario}))
+                    with self.assertRaisesRegex(gate.CheckError, "scenario"):
+                        gate.check_response(name, changed, True)
 
     def test_different_portable_output_stops_release(self):
         verdict = b"OK | Marge +600 h | Seuil 48 h\n"

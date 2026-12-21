@@ -138,6 +138,19 @@ def check_fields(label, report, **fields):
             raise CheckError(f"{label}: incorrect {key}")
 
 
+def check_scenario(name, report, calendar):
+    """Keep the original start rule even when two rules happen to start on the same day."""
+    scenario = report.get("scenario")
+    if not isinstance(scenario, dict):
+        raise CheckError(f"{name}: missing scenario")
+    rule = "two_thirds" if name in ("adjusted", "short") else calendar.first
+    check_fields(f"{name} scenario", scenario, validity_days=calendar.validity,
+                 first_attempt=rule, failures=calendar.failures, interval_hours=24,
+                 deployment_hours=calendar.delay, minimum_hours=48)
+    if len(scenario) != 6:
+        raise CheckError(f"{name}: unexpected scenario field")
+
+
 def check_timeline(label, report, calendar, start, margin):
     expiry = calendar.validity * 24
     # Derive deployment from the independently specified margin of each example.
@@ -190,6 +203,7 @@ def check_response(name, run, as_json):
         check_plan(name, data, limits, margin, deadlines)
         check_plan(f"{name} two-thirds", other, other_limits, other_margin, deadlines)
         calendar = CALENDARS[name]
+        check_scenario(name, data, calendar)
         check_timeline(name, data, calendar, calendar.first, margin)
         check_timeline(f"{name} two-thirds", other, calendar, calendar.alternative, other_margin)
 
