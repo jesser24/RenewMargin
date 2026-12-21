@@ -238,6 +238,47 @@ class PortableTests(unittest.TestCase):
                     self.assertIn("error", json.loads(rejected.stderr))
                     self.assertFalse(dest.exists())
 
+    def check_threshold_offline(self, target):
+        source = ROOT / "examples/boundary.json"
+        # Both lifetimes must satisfy the chosen threshold. The 64-day one
+        # reaches exactly 48 h and the 65-day one exactly 72 h.
+        for threshold, accepted in ((48, 2), (49, 1), (73, 0)):
+            args = ["--minimum-hours", str(threshold), "--also-days", "65", "--compare"]
+            with self.subTest(threshold=threshold):
+                summary = self.run_offline(target, source, *args, "--summary", "--json")
+                full = self.run_offline(target, "--stdin", *args, "--plan", "--json",
+                                        data=source.read_bytes())
+                for run in (summary, full):
+                    self.assertEqual(run.returncode, int(accepted < 2), run.stderr)
+                    self.assertFalse(run.stderr)
+                stats = json.loads(summary.stdout)
+                self.assertEqual(stats["accepted"], accepted)
+                self.assertEqual(stats["minimum_margin_hours"], 48)
+                self.assertEqual(stats["two_thirds"]["accepted"], 2)
+                change = {"original": 48, "simulated": threshold}
+                self.assertEqual(stats["minimum_hours_override"], change)
+                data = json.loads(full.stdout)
+                self.assertIs(data["passed"], accepted == 2)
+                self.assertEqual(len(data["results"]), 2)
+                for row, margin in zip(data["results"], (48, 72), strict=True):
+                    self.assertEqual(row["minimum_hours_override"], change)
+                    self.assertEqual(row["plan"]["shortfall_hours"], max(0, threshold - margin))
+                    self.assertIs(row["passed"], margin >= threshold)
+        with tempfile.TemporaryDirectory(dir=self.work) as tmp:
+            dest = Path(tmp) / "threshold.json"
+            for value in (None, -1, True, "0", 10**18):
+                document = json.loads(source.read_bytes())
+                if value is None:
+                    del document["minimum_hours"]
+                else:
+                    document["minimum_hours"] = value
+                rejected = self.run_offline(target, "--stdin", "--minimum-hours", "0", "--json",
+                                            "--output", dest, data=json.dumps(document).encode())
+                self.assertEqual(rejected.returncode, 2)
+                self.assertFalse(rejected.stdout)
+                self.assertIn("error", json.loads(rejected.stderr))
+                self.assertFalse(dest.exists())
+
     def check_start_offline(self, target):
         # A fixed day 43 and two thirds agree at 64 days, but diverge at 45.
         source = ROOT / "examples/late.json"
@@ -269,6 +310,8 @@ class PortableTests(unittest.TestCase):
         demo = [ROOT / "examples/late.json", "--attempts", "--compare"]
         baseline = None
         for target in (ROOT, self.archive):
+            with self.subTest(target=target.name, mode="threshold"):
+                self.check_threshold_offline(target)
             with self.subTest(target=target.name, mode="start"):
                 self.check_start_offline(target)
             with self.subTest(target=target.name, mode="stdin"):
