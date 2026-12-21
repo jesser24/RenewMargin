@@ -279,12 +279,17 @@ class ReleaseTests(TestCase):
 
     def test_replays_same_commands_from_same_directories(self):
         self.check_summary_replays()
+        schema = self.check_schema_export()
         text = example("control", detailed=False)
         data = example("control")
         with tempfile.TemporaryDirectory() as temp, patch.object(
                 gate, "EXPECTED", {"control": (0, 600)}
-        ), patch.object(gate, "execute", side_effect=[result(0)] + [text] * 8 + [data] * 8) as run:
-            self.assertEqual(gate.check_examples(Path(temp)), (4, 8))
+        ), patch.object(gate, "execute", side_effect=[result(0)] + [text] * 8 + [data] * 8
+                       + [schema] * 4) as run:
+            self.assertEqual(gate.check_examples(Path(temp)), (5, 10))
+            for call in run.call_args_list[-4:]:
+                self.assertEqual(call.args[0][4:], ["--schema"])
+                self.assertEqual(call.kwargs["payload"], b"")
             fixture = gate.ROOT / "examples/control.json"
             for start in (1, 5, 9, 13):
                 source, portable, again, packaged = run.call_args_list[start:start + 4]
@@ -300,6 +305,18 @@ class ReleaseTests(TestCase):
                 self.assertEqual(source.args[0][4], "--stdin" if piped else fixture)
                 for call in (source, portable):
                     self.assertEqual(call.kwargs["payload"], fixture.read_bytes() if piped else b"")
+
+    def check_schema_export(self):
+        raw = (gate.ROOT / "docs/scenario.schema.json").read_bytes()
+        data = json.loads(raw)
+        gate.check_schema(result(0, json.dumps(data, sort_keys=True).encode()))
+        data["properties"]["failures"]["minimum"] = False
+        for bad in (result(1, raw), result(0, raw, b"warning"), result(0),
+                    result(0, json.dumps(data).encode()), result(0, raw.decode().encode("utf-16")),
+                    result(0, b'{"a":{"k":1,"k":1}}')):
+            with self.subTest(status=bad.returncode), self.assertRaises(gate.CheckError):
+                gate.check_schema(bad)
+        return result(0, raw)
 
     def check_summary_replays(self):
         text, detail = example("late", detailed=False), example("late")
@@ -327,9 +344,10 @@ class ReleaseTests(TestCase):
                             with self.assertRaisesRegex(gate.CheckError, key):
                                 gate.check_failure_summary(count, result(summary.returncode, json.dumps(base)))
                     record[key] = old
+        runs.extend([result(0, (gate.ROOT / "docs/scenario.schema.json").read_bytes())] * 4)
         with patch.object(gate, "EXPECTED", {"late": (1, -24)}), patch.object(
                 gate, "execute", side_effect=runs) as replay:
-            self.assertEqual(gate.check_examples(gate.ROOT), (8, 16))
+            self.assertEqual(gate.check_examples(gate.ROOT), (9, 18))
             for i, count in ((17, "2"), (25, "3")):
                 for call in replay.call_args_list[i:i+8]:
                     self.assertEqual(call.args[0][-7:], ["--failures", count, "--also-days", "90",

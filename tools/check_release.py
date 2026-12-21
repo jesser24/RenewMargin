@@ -307,7 +307,7 @@ def compare_runs(folder, label, args, validate, *, payload=b""):
     if first["source"] != first["portable"]:
         raise CheckError(f"{label}: portable output differs from source")
 
-    mode = "JSON" if "--json" in args else "text"
+    mode = "JSON" if "--json" in args or "--schema" in args else "text"
     for target, (command, cwd) in commands.items():
         if capture(command, cwd) != first[target]:
             raise CheckError(f"{label}: {target} {mode} changed on repeat")
@@ -328,6 +328,18 @@ def compare_inputs(folder, label, args, validate):
         mode = "JSON" if "--json" in flags else "text"
         raise CheckError(f"{label}: stdin {mode} differs from file")
     return 2, repeats + extra
+
+
+def check_schema(run):
+    """Compare with the published schema, independent of checkout line endings."""
+    if run.returncode != 0 or run.stderr or not run.stdout:
+        raise CheckError("incorrect schema exit or streams")
+    data = read_report(run.stdout, "schema export")
+    reference = read_report((ROOT / "docs/scenario.schema.json").read_bytes(), "schema file")
+    # Plain Python equality would allow false to replace a minimum of zero.
+    if (not isinstance(data, dict)
+            or json.dumps(data, sort_keys=True) != json.dumps(reference, sort_keys=True)):
+        raise CheckError("export differs from documented schema")
 
 
 def check_examples(folder):
@@ -353,7 +365,8 @@ def check_examples(folder):
                                                   partial(check_failure_summary, count))
                 repeat_checks += repeats
                 comparisons += checked
-    return comparisons, repeat_checks
+    _, repeats = compare_runs(folder, "schema", ["--schema"], check_schema)
+    return comparisons + 1, repeat_checks + repeats
 
 
 def run_tests():
