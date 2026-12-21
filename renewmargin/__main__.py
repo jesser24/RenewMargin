@@ -5,7 +5,7 @@ from contextlib import suppress
 import errno
 import json
 import sys
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import TextIO
 
@@ -14,6 +14,58 @@ from .model import Plan, Result, Scenario, Summary, attempts, plan, simulate, su
 
 
 OUTPUT_ERROR = 3
+
+
+@dataclass(frozen=True, kw_only=True)
+class Report:
+    """One validated, reusable request. Keep the source separate from any simulation."""
+
+    source: Scenario
+    also_days: tuple[int, ...] = ()
+    failures: int | None = None
+    json: bool = False
+    compare: bool = False
+    attempts: bool = False
+    plan: bool = False
+    summary: bool = False
+
+    def __post_init__(self):
+        if not isinstance(self.source, Scenario):
+            raise TypeError("source doit être un scénario")
+        if type(self.also_days) is not tuple:
+            raise TypeError("also_days exige un tuple")
+        for flag in (self.json, self.compare, self.attempts, self.plan, self.summary):
+            if type(flag) is not bool:
+                raise TypeError("option de rapport non booléenne")
+        if self.summary and (self.plan or self.attempts):
+            raise ValueError("Retirez --summary pour afficher --plan ou --attempts.")
+        if self.failures is not None and (
+            type(self.failures) is not int or not 0 <= self.failures < 10**MAX_DIGITS
+        ):
+            raise ValueError("nombre d’échecs invalide")
+        seen = set()
+        for position, day in enumerate(self.also_days, start=1):
+            location = f"--also-days, position {position}"
+            if type(day) is not int or day < 1:
+                raise ValueError(f"{location} — indiquez au moins un jour")
+            if day >= 10**MAX_DIGITS:
+                raise ValueError(f"{location} — {MAX_DIGITS} chiffres au maximum")
+            if day == self.source.validity_days:
+                raise ValueError(f"{location} — durée déjà indiquée dans le fichier")
+            if day in seen:
+                raise ValueError(f"{location} — durée répétée dans la liste")
+            seen.add(day)
+
+    @property
+    def failure_override(self) -> dict[str, int] | None:
+        if self.failures is None:
+            return None
+        return {"original": self.source.failures, "simulated": self.failures}
+
+    def write(self, out: TextIO) -> bool:
+        """Stream to a caller-owned text sink and return the primary verdict."""
+        base = self.source if self.failures is None else replace(self.source, failures=self.failures)
+        return _write_reports(base, (base.validity_days, *self.also_days), self, out)
 
 
 def _when(hour: int) -> str:
@@ -69,7 +121,7 @@ def _describe_plan(case: Scenario, limits: Plan) -> str:
             f"Temps à gagner pour réussir le contrôle — {limits.shortfall_hours} h")
 
 
-def _json_summary(case: Scenario, result: Result, options: argparse.Namespace) -> dict:
+def _json_summary(case: Scenario, result: Result, options: Report) -> dict:
     report = asdict(result)
     if options.plan:
         report["plan"] = asdict(plan(case))
@@ -80,7 +132,7 @@ def _json_summary(case: Scenario, result: Result, options: argparse.Namespace) -
     return report
 
 
-def _text_summary(case: Scenario, result: Result, options: argparse.Namespace) -> list[str]:
+def _text_summary(case: Scenario, result: Result, options: Report) -> list[str]:
     lines = [_describe(case, result)]
     if options.attempts:
         lines.append("Essai | Heure | Résultat simulé | Marge si succès | Contrôle si succès")
@@ -99,7 +151,7 @@ def _text_summary(case: Scenario, result: Result, options: argparse.Namespace) -
     return lines
 
 
-def _render(case: Scenario, options: argparse.Namespace) -> str:
+def _render(case: Scenario, options: Report) -> str:
     result = simulate(case)
     if options.compare:
         alternative = replace(case, first_attempt="two_thirds")
@@ -109,7 +161,7 @@ def _render(case: Scenario, options: argparse.Namespace) -> str:
     if options.json:
         report = _json_summary(case, result, options)
         report["scenario"] = asdict(case)
-        if options.failure_override:
+        if options.failures is not None:
             report["failure_override"] = options.failure_override
         if options.compare:
             report["two_thirds"] = _json_summary(alternative, other, options)
@@ -131,30 +183,30 @@ def _summary_line(label: str, stats: Summary) -> str:
             f"pour {stats.worst_validity_days} j")
 
 
-def _write_summary(base: Scenario, days: list[int], options: argparse.Namespace, out: TextIO) -> bool:
+def _write_summary(base: Scenario, days: tuple[int, ...], options: Report, out: TextIO) -> bool:
     original = summarize(replace(base, validity_days=d) for d in days)
     other = None
     if options.compare:
         other = summarize(replace(base, validity_days=d, first_attempt="two_thirds") for d in days)
     if options.json:
         report = asdict(original)
-        if options.failure_override:
+        if options.failures is not None:
             report["failure_override"] = options.failure_override
         if other is not None:
             report["two_thirds"] = asdict(other)
         print(json.dumps(report, sort_keys=True), file=out)
     else:
-        label = "Simulation" if options.failure_override else "Fichier"
+        label = "Simulation" if options.failures is not None else "Fichier"
         print(_summary_line(label, original), file=out)
         if other is not None:
             print(_summary_line("Deux tiers", other), file=out)
     return original.passed
 
 
-def _write_reports(base: Scenario, days: list[int], options: argparse.Namespace, out: TextIO) -> bool:
-    if options.failure_override and not options.json:
+def _write_reports(base: Scenario, days: tuple[int, ...], options: Report, out: TextIO) -> bool:
+    if options.failures is not None and not options.json:
         print(f"Échecs simulés — {base.failures} | Valeur du fichier — "
-              f"{options.failure_override['original']}", file=out)
+              f"{options.source.failures}", file=out)
     if options.summary:
         return _write_summary(base, days, options, out)
     if len(days) == 1:
@@ -191,25 +243,15 @@ def _unsigned(token: str, location: str) -> int:
     return int(token)
 
 
-def _validities(base: Scenario, extra: list[str] | None) -> list[int]:
-    """Validate all durations before opening the output, preserving input order."""
-    if extra is None:
-        return [base.validity_days]
-    seen = {base.validity_days: None}
-    tokens = (token for group in extra for token in group.split(","))
+def _validities(extra: list[str] | None) -> tuple[int, ...]:
+    tokens = (token for group in extra or () for token in group.split(","))
+    days = []
     for position, token in enumerate(tokens, start=1):
         location = f"--also-days, position {position}"
         if not token:
             raise ValueError(f"{location} — durée manquante")
-        days = _unsigned(token, location)
-        if not days:
-            raise ValueError(f"{location} — indiquez au moins un jour")
-        if days == base.validity_days:
-            raise ValueError(f"{location} — durée déjà indiquée dans le fichier")
-        if days in seen:
-            raise ValueError(f"{location} — durée répétée dans la liste")
-        seen[days] = None
-    return list(seen)
+        days.append(_unsigned(token, location))
+    return tuple(days)
 
 
 class _Parser(argparse.ArgumentParser):
@@ -282,12 +324,11 @@ def main(argv=None) -> int:
     try:
         base = load_scenario(args.scenario)
         # Validate the complete file first so an override cannot hide an invalid value.
-        args.failure_override = None
-        if args.failures is not None:
-            failures = _unsigned(args.failures[0], "--failures")
-            args.failure_override = {"original": base.failures, "simulated": failures}
-            base = replace(base, failures=failures)
-        days = _validities(base, args.also_days)
+        report = Report(
+            source=base, failures=_unsigned(args.failures[0], "--failures") if args.failures else None,
+            also_days=_validities(args.also_days), json=args.json, compare=args.compare,
+            attempts=args.attempts, plan=args.plan, summary=args.summary,
+        )
     except (ValueError, OSError) as exc:
         error = str(exc)
         print(json.dumps({"error": error}) if args.json else f"Entrée invalide — {error}",
@@ -298,11 +339,11 @@ def main(argv=None) -> int:
         if args.output:
             # Exclusive creation after all validation. Never check existence then truncate.
             with open(args.output[0], "x", encoding="utf-8") as out:
-                passed = _write_reports(base, days, args, out)
+                passed = report.write(out)
         else:
             if sys.stdout is None or getattr(sys.stdout, "closed", False):
                 raise OSError(errno.EBADF, "stdout unavailable")
-            passed = _write_reports(base, days, args, sys.stdout)
+            passed = report.write(sys.stdout)
             # A buffered stream can accept every write and fail only at flush.
             sys.stdout.flush()
     except OSError as exc:
