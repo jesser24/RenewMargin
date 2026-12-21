@@ -260,6 +260,7 @@ class ReleaseTests(TestCase):
             gate.check_examples(gate.ROOT)
 
     def test_replays_same_commands_from_same_directories(self):
+        self.check_summary_replays()
         text = example("control", detailed=False)
         data = example("control")
         with tempfile.TemporaryDirectory() as temp, patch.object(
@@ -277,6 +278,40 @@ class ReleaseTests(TestCase):
                 self.assertEqual(source.args[0][4:], portable.args[0][4:])
                 self.assertEqual("--json" in source.args[0], start == 5)
                 self.assertEqual("--json" in portable.args[0], start == 5)
+
+    def check_summary_replays(self):
+        text, detail = example("late", detailed=False), example("late")
+        runs = [result(0)] + [text] * 4 + [detail] * 4
+        for count in (2, 3):
+            args = ["examples/late.json", "--failures", str(count), "--also-days", "90",
+                    "--summary", "--json", "--compare"]
+            summary = run_command([sys.executable, "-S", "-m", "renewmargin", *args],
+                                  cwd=gate.ROOT, capture_output=True, timeout=10)
+            gate.check_failure_summary(count, summary)
+            runs.extend([summary] * 4)
+            for altered in (result(1 - summary.returncode, summary.stdout),
+                            result(summary.returncode, summary.stdout, b"warning")):
+                with self.assertRaisesRegex(gate.CheckError, "streams"):
+                    gate.check_failure_summary(count, altered)
+            for section in (None, "two_thirds", "failure_override"):
+                base = json.loads(summary.stdout)
+                record = base[section] if section else base
+                for key, old in record.items():
+                    if isinstance(old, dict):
+                        continue
+                    for replacement in (None, int(old) if type(old) is bool else float(old), -1):
+                        with self.subTest(count=count, section=section, key=key, value=replacement):
+                            record[key] = replacement
+                            with self.assertRaisesRegex(gate.CheckError, key):
+                                gate.check_failure_summary(count, result(summary.returncode, json.dumps(base)))
+                    record[key] = old
+        with patch.object(gate, "EXPECTED", {"late": (1, -24)}), patch.object(
+                gate, "execute", side_effect=runs) as replay:
+            self.assertEqual(gate.check_examples(gate.ROOT), (4, 8))
+            for i, count in ((9, "2"), (13, "3")):
+                for call in replay.call_args_list[i:i+4]:
+                    self.assertEqual(call.args[0][-7:], ["--failures", count, "--also-days", "90",
+                                                         "--summary", "--json", "--compare"])
 
     def test_failed_tests_do_not_build(self):
         log = StringIO()
@@ -374,12 +409,12 @@ class ReleaseTests(TestCase):
     def test_success_reports_measured_count(self):
         summary = suite_counts(test_extra=7)
         with patch.object(gate.subprocess, "run", return_value=result(0, json.dumps(summary))), \
-                patch.object(gate, "check_examples", return_value=(16, 32)), \
+                patch.object(gate, "check_examples", return_value=(18, 36)), \
                 redirect_stdout(StringIO()) as log:
             self.assertEqual(gate.main(), 0)
             self.assertEqual(json.loads(log.getvalue()), {
                 "ok": True, "tests": summary["tests"], "tests_by_module": summary["tests_by_module"],
-                "examples": 8, "comparisons": 16, "repeat_checks": 32,
+                "examples": 8, "comparisons": 18, "repeat_checks": 36,
             })
 
 
@@ -423,7 +458,7 @@ class SuppliedArchiveTests(TestCase):
             app = folder / gate.PORTABLE_PATH
             app.parent.mkdir()
             app.write_bytes(self.reference.read_bytes())
-            return 16, 32
+            return 18, 36
 
         for payload, expected in ((self.reference.read_bytes(), 0), (b"other", 1)):
             self.candidate.write_bytes(payload)

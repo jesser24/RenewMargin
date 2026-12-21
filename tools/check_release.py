@@ -258,6 +258,28 @@ def check_response(name, run, as_json):
         check_report_keys(f"{name} two-thirds", other, primary=False)
 
 
+def check_failure_summary(count, run):
+    """A third daily failure breaks the 64-day schedule but not the 90-day one."""
+    status, accepted, margin, alternative = {2: (0, 2, 48, 456), 3: (1, 1, 24, 432)}[count]
+    label = f"late with {count} failures"
+    if run.returncode != status or run.stderr or not run.stdout:
+        raise CheckError(f"{label}: incorrect summary exit or streams")
+    data = read_report(run.stdout, label)
+    if not isinstance(data, dict) or len(data) != 7:
+        raise CheckError(f"{label}: incorrect summary fields")
+    override = data.get("failure_override")
+    other = data.get("two_thirds")
+    if not isinstance(override, dict) or len(override) != 2:
+        raise CheckError(f"{label}: incorrect failure override")
+    if not isinstance(other, dict) or len(other) != 5:
+        raise CheckError(f"{label}: incorrect alternative summary")
+    check_fields(label, override, original=5, simulated=count)
+    check_fields(label, data, passed=status == 0, accepted=accepted, total=2,
+                 minimum_margin_hours=margin, worst_validity_days=64)
+    check_fields(f"{label} two-thirds", other, passed=True, accepted=2, total=2,
+                 minimum_margin_hours=alternative, worst_validity_days=64)
+
+
 def compare_runs(folder, label, args, validate):
     """Check independent expectations, then compare the two builds and their repeats."""
     commands = {
@@ -294,6 +316,13 @@ def check_examples(folder):
             validate = partial(check_response, name, as_json=bool(flags))
             repeat_checks += compare_runs(folder, name, args, validate)
             comparisons += 1
+        if name == "late":
+            for count in (2, 3):
+                args = [ROOT / "examples/late.json", "--failures", str(count),
+                        "--also-days", "90", "--summary", "--json", "--compare"]
+                repeat_checks += compare_runs(folder, f"late with {count} failures", args,
+                                              partial(check_failure_summary, count))
+                comparisons += 1
     return comparisons, repeat_checks
 
 
