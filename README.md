@@ -116,6 +116,22 @@ python3 -m renewmargin examples/adjusted.json --also-days 21,20 --plan
 
 Le départ tombe à J+14 dans les deux cas. Le déploiement à J+19 laisse **48 h** sur 21 jours et **24 h** sur 20 jours. La commande affiche `Bilan — 2/3 calendriers acceptés`, car elle évalue aussi les 64 jours du fichier. Elle renvoie **1**. Le [guide des calendriers](docs/calendriers.md) explique comment comparer les deux plans avec `--compare --plan`.
 
+### Repérer une heure de retard avant l’expiration
+
+Comparez deux déploiements qui commencent à J+60. Le certificat expire à J+64 et la marge exigée est de 48 h. Le premier déploiement dure 48 h et le second 49 h.
+
+```sh
+python3 -m renewmargin examples/boundary.json --plan
+python3 -m renewmargin examples/below.json --plan
+```
+
+| Durée du déploiement | Renouvellement réussi au plus tard | Mise en service au plus tard | Marge obtenue | Code |
+| --- | --- | --- | --- | --- |
+| 48 h | J+60 00 h | J+62 00 h | +48 h | 0 |
+| 49 h | J+59 23 h | J+62 00 h | +47 h | 1 |
+
+Dans le second cas, la mise en service a lieu à J+62 à 01 h. Le certificat reste valide, mais il manque une heure de marge. Si vous ne pouvez lancer le renouvellement qu’une fois par jour à 00 h, commencez à **J+59** au plus tard. Le [guide des calendriers](docs/calendriers.md) explique comment lire les heures limites dans le rapport JSON.
+
 ### Lire le code de sortie
 
 | Code | Signification | Décision possible |

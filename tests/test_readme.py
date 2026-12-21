@@ -50,6 +50,22 @@ class ReadmeTests(unittest.TestCase):
         self.assertIn(run.stdout.splitlines()[-1], README)
 
     def test_walkthrough_changes_one_parameter_at_a_time(self):
+        for name, code, day in (("boundary", 0, 60), ("below", 1, 59)):
+            with self.subTest(example=name):
+                args = [f"examples/{name}.json", "--plan"]
+                self.assertIn("python3 -m renewmargin " + " ".join(args), README)
+                run = subprocess.run(
+                    [sys.executable, "-S", "-m", "renewmargin", *args],
+                    cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8",
+                )
+                self.assertEqual(run.returncode, code, run.stderr)
+                self.assertIn(f"Dernier départ possible pour le nombre d’échecs prévu — J+{day}\n",
+                              run.stdout)
+                success, deployed = [line.split(" — ")[1] for line in run.stdout.splitlines()
+                                     if "au plus tard — " in line]
+                duration = json.loads((ROOT / args[0]).read_bytes())["deployment_hours"]
+                margin = re.search(r"Marge ([+-]\d+ h)", run.stdout).group(1)
+                self.assertIn(f"| {duration} h | {success} | {deployed} | {margin} | {code} |", README)
         baseline = json.loads((ROOT / "examples/late.json").read_bytes())
         self.assertIn("python3 -m renewmargin mon-scenario.json --plan", README)
         with tempfile.TemporaryDirectory() as tmp:
@@ -207,3 +223,6 @@ class ReadmeTests(unittest.TestCase):
             data = json.loads(report.read_bytes())
             self.assertTrue(data["passed"])
             self.assertEqual([r["margin_hours"] for r in data["results"]], [384, 600, 240])
+            fields = re.findall(r"^\| `([a-z_]+)` \|", CALENDARS, re.MULTILINE)
+            for row in data["results"]:
+                self.assertCountEqual(row["plan"], fields)
