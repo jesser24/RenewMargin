@@ -100,6 +100,7 @@ class ReadmeTests(unittest.TestCase):
 
     def test_json_guide_matches_each_documented_field(self):
         self.check_delivery_summary_table()
+        self.check_python_summary()
         args = ["examples/late.json", "--failures", "2", "--json", "--attempts"]
         self.assertIn("python3 -m renewmargin " + " ".join(args), REPORTS)
         override = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *args],
@@ -240,6 +241,23 @@ class ReadmeTests(unittest.TestCase):
                 self.assertIn(f"Bilan — {accepted}/3", run.stdout)
                 if name == "adjusted":
                     self.assertIn(run.stdout.splitlines()[-1], README)
+
+    def check_python_summary(self):
+        from io import StringIO
+        from renewmargin.config import load_scenario
+        from renewmargin.report import Report
+
+        scenario = load_scenario(ROOT / "examples/late.json")
+        report = Report(source=scenario, also_days=(90,), failures=3,
+                        summary=True, compare=True, json=True)
+        buffer = StringIO()
+        passed = report.write(buffer)
+        data = json.loads(buffer.getvalue())
+        values = passed, data["minimum_margin_hours"], data["two_thirds"]["minimum_margin_hours"]
+        self.assertEqual(values, (False, 24, 432))
+        self.assertIn("`" + " ".join(map(str, values)) + "`", README)
+        self.assertEqual(data["failure_override"], {"original": 5, "simulated": 3})
+        self.assertEqual(scenario.failures, 5)
 
     def check_delivery_summary_table(self):
         guide = PAGES["docs/livraison.md"]

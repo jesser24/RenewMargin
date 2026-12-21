@@ -222,8 +222,33 @@ La simulation continue après l’échéance afin de quantifier le retard. Une m
 
 Pour vérifier ces huit résultats depuis la racine du dépôt, lancez `python3 -I -S tools/check_release.py`. Le contrôle compare aussi les heures des tentatives et du déploiement avec les valeurs attendues. Il renvoie **0** si les huit exemples se comportent comme prévu, y compris les refus. Le [guide de livraison](docs/livraison.md) explique comment retrouver la tentative concernée en cas d’écart.
 
+## Produire un rapport depuis Python
+
+Pour intégrer ce calcul à un script, ouvrez Python à la racine du dépôt. Cet exemple compare les deux calendriers sur 64 et 90 jours avec trois échecs simulés. Le rapport reste en mémoire.
+
+```python
+from io import StringIO
+import json
+from pathlib import Path
+
+from renewmargin.config import load_scenario
+from renewmargin.report import Report
+
+scenario = load_scenario(Path("examples/late.json"))
+report = Report(source=scenario, also_days=(90,), failures=3,
+                summary=True, compare=True, json=True)
+buffer = StringIO()
+passed = report.write(buffer)
+data = json.loads(buffer.getvalue())
+print(passed, data["minimum_margin_hours"], data["two_thirds"]["minimum_margin_hours"])
+```
+
+Le résultat est `False 24 432`. Avec un départ à J+60, la plus petite marge atteint seulement 24 h sur les 48 h exigées. Le départ aux deux tiers laisse au minimum 432 h. Seul le calendrier initial détermine le booléen renvoyé par `write`.
+
+Le scénario conserve ses cinq échecs. Le champ `failure_override` du rapport distingue les cinq échecs du fichier des trois échecs simulés. Passez les durées supplémentaires dans un tuple sans répéter la durée du fichier. Pour écrire dans un fichier, fournissez à `write` un flux texte ouvert en UTF-8. Votre script reste responsable de sa fermeture.
+
 ## Périmètre et code
 
 Le modèle évalue uniquement le calendrier déclaré. Il ignore les variations de durée et les changements d’horloge. Il ne consulte aucune autorité de certification, ne prédit aucune fenêtre ACME ARI et ne vérifie ni certificat réel ni rechargement du serveur. N’ajoutez aucun secret aux exemples.
 
-Le [modèle](renewmargin/model.py) calcule la chronologie sans entrée-sortie. Le [lecteur](renewmargin/config.py) valide les fichiers. La [commande](renewmargin/__main__.py) présente les résultats et choisit le code de sortie. Les [tests](tests/) couvrent le calcul, les entrées invalides et la répétabilité de la commande.
+Le [lecteur](renewmargin/config.py) valide les fichiers. Le [modèle](renewmargin/model.py) calcule la chronologie sans entrée-sortie. Le [module de rapport](renewmargin/report.py) produit le texte ou le JSON. La [commande](renewmargin/__main__.py) gère les arguments, la destination et le code de sortie. Les [tests](tests/) couvrent les calculs, les entrées invalides et la répétabilité des rapports.
