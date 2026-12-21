@@ -160,6 +160,16 @@ python3 -m renewmargin examples/below.json --plan
 
 Dans le second cas, la mise en service a lieu à J+62 à 01 h. Le certificat reste valide, mais il manque une heure de marge. Si vous ne pouvez lancer le renouvellement qu’une fois par jour à 00 h, commencez à **J+59** au plus tard. Le [guide des calendriers](docs/calendriers.md) explique comment lire les heures limites dans le rapport JSON.
 
+### Tester un seuil plus strict
+
+Que se passe-t-il si vous exigez 49 h de marge au lieu de 48 h, sans déplacer le déploiement ?
+
+```sh
+python3 -m renewmargin examples/boundary.json --minimum-hours 49 --summary --compare
+```
+
+Le calendrier initial conserve **+48 h** de marge. Il lui manque une heure et la commande renvoie **1**. Le départ aux deux tiers passe avec **+456 h**. Le fichier reste inchangé. Le [guide des rapports](docs/rapports.md#simuler-un-autre-seuil) explique comment retrouver le seuil initial et pourquoi une marge nulle reste insuffisante.
+
 ### Lire le code de sortie d’une simulation
 
 | Code | Signification | Décision possible |

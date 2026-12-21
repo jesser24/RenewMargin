@@ -106,6 +106,18 @@ Le renouvellement réussit 45 h après le départ à J+60. La mise en service se
 
 Chaque résultat détaillé indique les délais simulés dans `scenario`. Avec `--summary`, les modifications figurent une seule fois à la racine du bilan. Elles s’appliquent à toutes les validités et aux deux calendriers avec `--compare`. Vous pouvez les combiner avec `--first-attempt` et `--failures`. En Python, utilisez `Report(source=source, interval_hours=9, deployment_hours=3, plan=True, json=True)` avec un scénario déjà chargé.
 
+### Simuler un autre seuil
+
+Indiquez `--minimum-hours` une seule fois avec un entier de 1 à 18 chiffres, zéro compris. Le seuil simulé s’applique à toutes les durées avec `--also-days` et aux deux calendriers avec `--compare`. Il peut changer le verdict et les échéances du plan. Les heures de tentative et de mise en service restent identiques.
+
+```sh
+python3 -m renewmargin examples/expiry.json --minimum-hours 0 --plan --json
+```
+
+La mise en service coïncide avec l’expiration. Même avec un seuil nul, elle doit précéder l’expiration d’au moins une heure, la plus petite unité de la simulation. La commande renvoie **1** avec `margin_hours` à 0 et `plan.shortfall_hours` à 1.
+
+Le rapport conserve les deux valeurs dans `"minimum_hours_override": {"original": 48, "simulated": 0}`. Avec `--summary`, cet objet figure à la racine du bilan. Le champ `minimum_hours` du fichier doit rester valide. Relancez sans l’option pour vérifier le seuil du fichier. En Python, utilisez par exemple `Report(source=source, minimum_hours=49)` avec un scénario déjà chargé.
+
 ### Quand la comparaison donne une marge plus faible
 
 Le gain peut être négatif. Pour le vérifier, copiez `examples/late.json` dans `mon-scenario.json`, puis fixez `validity_days` à 20 et `first_attempt` à 10. Lancez `python3 -m renewmargin mon-scenario.json --compare --plan --json`.

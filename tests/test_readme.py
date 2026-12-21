@@ -116,6 +116,7 @@ class ReadmeTests(unittest.TestCase):
 
     def test_json_guide_matches_each_documented_field(self):
         self.check_timing_examples()
+        self.check_threshold_examples()
         self.check_start_examples()
         self.check_delivery_summary_table()
         self.check_python_summary()
@@ -331,6 +332,29 @@ class ReadmeTests(unittest.TestCase):
                 self.assertEqual(data["plan"]["max_deployment_hours"], 3)
                 for key in ("interval_hours_override", "deployment_hours_override"):
                     self.assertIn(f'"{key}": ' + json.dumps(data[key]), REPORTS)
+
+    def check_threshold_examples(self):
+        examples = (
+            (README, "examples/boundary.json --minimum-hours 49 --summary --compare"),
+            (REPORTS, "examples/expiry.json --minimum-hours 0 --plan --json"),
+        )
+        for page, command in examples:
+            with self.subTest(command=command):
+                self.assertIn("python3 -m renewmargin " + command, page)
+                run = subprocess.run([sys.executable, "-S", "-m", "renewmargin", *command.split()],
+                                     cwd=ROOT, timeout=10, capture_output=True, encoding="utf-8")
+                self.assertEqual(run.returncode, 1, run.stderr)
+                if "--summary" in command:
+                    self.assertIn("Simulation | ÉCHEC | Acceptés 0/1 | Marge minimale +48 h", run.stdout)
+                    self.assertIn("Deux tiers | OK | Acceptés 1/1 | Marge minimale +456 h", run.stdout)
+                else:
+                    data = json.loads(run.stdout)
+                    self.assertEqual(data["deployed_hour"], data["expiry_hour"])
+                    self.assertEqual(data["margin_hours"], 0)
+                    self.assertEqual(data["plan"]["shortfall_hours"], 1)
+                    override = data["minimum_hours_override"]
+                    self.assertEqual(override, {"original": 48, "simulated": 0})
+                    self.assertIn('"minimum_hours_override": ' + json.dumps(override), REPORTS)
 
     def check_start_examples(self):
         for rule, code, margin in ((57, 0, 48), (43, 1, -72), ("two_thirds", 0, 240)):
