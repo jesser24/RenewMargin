@@ -1,5 +1,9 @@
 # RenewMargin
 
+**[Ouvrir le simulateur interactif RenewMargin →](https://jesser24.github.io/RenewMargin/)**
+
+Le laboratoire web est accessible en ligne via GitHub Pages, sans installation ni compte : simulation TLS, analyse de portefeuille et démonstration pédagogique.
+
 Combien de temps reste-t-il pour déployer un certificat TLS si cinq tentatives de renouvellement échouent ? RenewMargin simule un calendrier à partir d’un scénario JSON fourni dans un fichier local ou sur l’entrée standard. Le code de sortie permet de refuser un calendrier trop serré en intégration continue.
 
 Pour une validité de 64 jours et une tentative quotidienne dès J+60, cinq échecs repoussent le déploiement à J+65. En avançant la première tentative à J+43, le même incident laisse 16 jours de marge.
@@ -349,7 +353,7 @@ python -m renewmargin.portfolio examples/portfolio.json --stress 8 --format csv
 
 Voir le [guide du portefeuille](docs/portfolio.md), le [brief NotebookLM](docs/notebooklm-script.md) et les [instructions d'intégration de la vidéo](docs/video/README.md). La vidéo reste à produire et à ajouter.
 
-Le site peut également être publié via GitHub Pages depuis la branche `main` et le dossier `/docs`. Pour qu'il soit visible en ligne, activer ce déploiement dans Settings → Pages → Deploy from a branch.
+Le simulateur est hébergé via [GitHub Pages](https://jesser24.github.io/RenewMargin/), depuis la branche `main` et le dossier `/docs`. Les modifications de ce dossier sont publiées automatiquement.
 
 Le contrôle de parité du moteur navigateur avec le moteur Python s'exécute avec Python 3.12/3.13 et Node.js :
 
