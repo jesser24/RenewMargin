@@ -1,0 +1,7 @@
+{
+  "services": [
+    {"name": "Portail client", "scenario": {"validity_days": 64, "first_attempt": 60, "failures": 5, "interval_hours": 24, "deployment_hours": 0, "minimum_hours": 48}},
+    {"name": "API publique", "scenario": {"validity_days": 90, "first_attempt": "two_thirds", "failures": 2, "interval_hours": 24, "deployment_hours": 4, "minimum_hours": 48}},
+    {"name": "Passerelle interne", "scenario": {"validity_days": 45, "first_attempt": "two_thirds", "failures": 3, "interval_hours": 12, "deployment_hours": 8, "minimum_hours": 72}}
+  ]
+}

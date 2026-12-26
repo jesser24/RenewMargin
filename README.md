@@ -327,3 +327,32 @@ Pour enregistrer ce bilan, suivez [l’exemple d’écriture dans un fichier](do
 Le modèle évalue uniquement le calendrier déclaré. Il ignore les variations de durée et les changements d’horloge. Il ne consulte aucune autorité de certification, ne prédit aucune fenêtre ACME ARI et ne vérifie ni certificat réel ni rechargement du serveur. N’ajoutez aucun secret aux exemples.
 
 Le [lecteur](renewmargin/config.py) valide les fichiers. Le [modèle](renewmargin/model.py) calcule la chronologie sans entrée-sortie. Le [module de rapport](renewmargin/report.py) produit le texte ou le JSON. La [commande](renewmargin/__main__.py) gère les arguments, la destination et le code de sortie. Les [tests](tests/) couvrent les calculs, les entrées invalides et la répétabilité des rapports.
+
+## Simulateur interactif et analyse de portefeuille
+
+RenewMargin comprend également un laboratoire statique en français, utilisable sur un poste sans serveur applicatif. Il explique le principe du certificat TLS aux non-spécialistes et expose le modèle de calcul aux équipes techniques.
+
+Depuis la racine du dépôt, lancez :
+
+```console
+python -m http.server 8000 --directory docs --bind 127.0.0.1
+```
+
+Puis ouvrez [http://127.0.0.1:8000](http://127.0.0.1:8000) dans un navigateur. Le simulateur est aussi dans [docs/index.html](docs/index.html) pour inspection. Il contient un scénario interactif, une chronologie rejouable, des limites calculées, une comparaison de calendriers, des exports JSON/CSV et un portefeuille de services avec stress commun. Il n'effectue aucune connexion TLS réelle ni aucun renouvellement.
+
+Pour l'analyse de plusieurs services depuis un terminal :
+
+```console
+python -m renewmargin.portfolio examples/portfolio.json --stress 8
+python -m renewmargin.portfolio examples/portfolio.json --stress 8 --format csv
+```
+
+Voir le [guide du portefeuille](docs/portfolio.md), le [brief NotebookLM](docs/notebooklm-script.md) et les [instructions d'intégration de la vidéo](docs/video/README.md). La vidéo reste à produire et à ajouter.
+
+Le site peut également être publié via GitHub Pages depuis la branche `main` et le dossier `/docs`. Pour qu'il soit visible en ligne, activer ce déploiement dans Settings → Pages → Deploy from a branch.
+
+Le contrôle de parité du moteur navigateur avec le moteur Python s'exécute avec Python 3.12/3.13 et Node.js :
+
+```console
+python tools/check_web_parity.py
+```

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="RenewMargin : simulez la résilience d'un calendrier de renouvellement TLS avant l'expiration des certificats.">
+  <meta name="color-scheme" content="dark light">
+  <title>RenewMargin — Le temps avant l’expiration</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script defer src="assets/engine.js"></script>
+  <script defer src="assets/app.js"></script>
+  <script defer src="assets/video-config.js"></script>
+</head>
+<body>
+  <canvas id="particles" aria-hidden="true"></canvas>
+  <a class="skip" href="#simulateur">Aller au simulateur</a>
+  <header class="nav-shell">
+    <nav class="nav wrap" aria-label="Navigation principale">
+      <a class="brand" href="#accueil"><span class="logo"><svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3 27 7v9c0 7-5 11-11 13C10 27 5 23 5 16V7L16 3Z" stroke="currentColor" stroke-width="1.8"/><path d="M16 9v8l5 3M12 9a8 8 0 1 0 10 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span><span>Renew<span class="accent">Margin</span></span></a>
+      <div class="nav-links"><a href="#comprendre">Le principe</a><a href="#simulateur">Simulateur</a><a href="#portfolio">Portefeuille</a><a href="#technique">Technique</a></div>
+      <div class="nav-actions"><button type="button" class="icon-button" id="theme" aria-label="Activer le mode clair" title="Changer de thème"><svg viewBox="0 0 24 24" fill="none" width="21" height="21" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button><a class="button small outline" href="https://github.com/jesser24/RenewMargin" target="_blank" rel="noopener">GitHub <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .75a11.25 11.25 0 0 0-3.56 21.93c.56.1.77-.24.77-.54v-2.1c-3.13.68-3.8-1.33-3.8-1.33-.5-1.3-1.25-1.64-1.25-1.64-1.03-.7.08-.7.08-.7 1.14.07 1.74 1.16 1.74 1.16 1.01 1.73 2.64 1.23 3.28.94.1-.73.4-1.23.72-1.51-2.5-.29-5.13-1.25-5.13-5.56 0-1.24.44-2.25 1.16-3.04-.12-.28-.5-1.44.11-3 0 0 .95-.3 3.1 1.16a10.79 10.79 0 0 1 5.64 0c2.15-1.46 3.1-1.16 3.1-1.16.61 1.56.23 2.72.11 3a4.36 4.36 0 0 1 1.16 3.04c0 4.32-2.64 5.27-5.15 5.55.4.35.76 1.03.76 2.07v3.08c0 .3.2.65.78.54A11.25 11.25 0 0 0 12 .75Z"/></svg></a></div>
+    </nav>
+  </header>
+  <main>
+    <section class="hero wrap" id="accueil">
+      <div class="hero-copy"><div class="eyebrow"><span class="pulse"></span> SIMULATEUR DE RÉSILIENCE TLS</div>
+        <h1>Anticipez<br>l’expiration.<br><em>Gardez la marge.</em></h1>
+        <p>Un échec de renouvellement TLS peut rendre un site inaccessible. RenewMargin permet de mesurer le temps restant, tester les incidents et choisir un calendrier plus robuste.</p>
+        <div class="hero-buttons"><a class="button primary" href="#simulateur">Lancer une simulation</a><a class="button outline" href="#demo">Voir la démonstration</a></div>
+        <div class="trust"><span><i></i>Calcul hors ligne</span><span><i></i>Aucun certificat collecté</span></div>
+      </div>
+      <div class="hero-panel" aria-label="Exemple de simulation à 64 jours">
+        <div class="hero-photo"><img src="assets/infrastructure.webp" alt="" width="1280" height="720" fetchpriority="high"><span class="photo-caption">Infrastructure TLS · illustration</span></div>
+        <div class="panel-top"><span class="panel-title"><span class="pulse"></span> RENOUVELLEMENT TLS</span><span class="tag">EXEMPLE · 64 JOURS</span></div>
+        <div class="hero-metric"><span class="muted">Marge après 5 échecs</span><strong>+16<span> jours</span></strong><span class="status good"><span></span> Seuil respecté</span></div>
+        <div class="mini-chart">
+          <div class="mini-label"><span>Départ J+60</span><span class="danger-text">−1 j</span></div><div class="mini-track"><i class="mini-old"></i><b class="mini-expiry"></b><span class="marker bad-marker"></span></div>
+          <div class="mini-label"><span>Départ J+43</span><span class="good-text">+16 j</span></div><div class="mini-track"><i class="mini-new"></i><b class="mini-expiry"></b><span class="marker good-marker"></span></div>
+          <div class="mini-axis"><span>J+0</span><span>J+32</span><span>J+64 · échéance</span></div>
+        </div>
+        <div class="hero-insight"><span class="signal-icon">+</span><div><strong>17 jours récupérés</strong><p>En avançant le premier essai à J+43.</p></div></div>
+      </div>
+    </section>
+    <div class="stats wrap" aria-label="Exemple de référence"><div><span class="stat-num">64 j</span><span>Validité du certificat</span></div><div><span class="stat-num">5</span><span>Échecs consécutifs</span></div><div><span class="stat-num">48 h</span><span>Marge minimale choisie</span></div><div><span class="stat-num good-text">+408 h</span><span>Gain de marge simulé</span></div></div>
+    <section id="comprendre" class="section wrap">
+      <div class="section-heading"><h2>Pourquoi un certificat expire-t-il ?</h2><p>Le certificat TLS est une preuve d'identité temporaire pour les connexions HTTPS. Le navigateur vérifie notamment sa période de validité. S'il expire avant son remplacement, des erreurs de confiance peuvent bloquer l'accès.</p></div>
+      <div class="principle-grid">
+        <article class="feature"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M6 10V7a6 6 0 0 1 12 0v3M5 10h14v11H5zM12 14v3"/></svg></span><h3>Un certificat a une date limite</h3><p>Comme une carte d'identité, il doit être remplacé avant de ne plus être accepté. Sa validité ne s'allonge pas lorsqu'une tentative échoue.</p></article>
+        <article class="feature"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M20 8A8 8 0 0 0 6 5L3 8m0-5v5h5m-4 8a8 8 0 0 0 14 3l3-3m0 5v-5h-5"/></svg></span><h3>Le renouvellement peut échouer</h3><p>Un incident DNS, une panne ou un problème d'automatisation peut repousser le premier succès. Le déploiement du nouveau certificat demande aussi du temps.</p></article>
+        <article class="feature"><span class="feature-icon"><svg viewBox="0 0 24 24" fill="none"><path d="M12 2 21 6v6c0 5-4 8-9 10-5-2-9-5-9-10V6l9-4Z"/><path d="m8 12 3 3 5-6"/></svg></span><h3>Une marge rend le système résilient</h3><p>Le simulateur mesure les heures disponibles après le déploiement et les compare à un seuil. On peut ainsi préparer un plan de secours plus tôt.</p></article>
+      </div>
+    </section>
+    <section id="simulateur" class="section wrap">
+      <div class="section-heading heading-flex"><div><h2>Testez votre calendrier.</h2><p>Modifiez les paramètres. Les résultats se recalculent immédiatement.</p></div><div class="preset-group" role="group" aria-label="Scénarios prédéfinis"><button class="preset active" data-preset="late">Départ tardif</button><button class="preset" data-preset="adjusted">Deux tiers</button><button class="preset" data-preset="short">45 jours</button><button class="preset" data-preset="boundary">Cas limite</button></div></div>
+      <div class="lab-grid">
+        <div class="glass controls">
+          <div class="panel-top"><h3>Paramètres</h3><button class="text-btn" id="reset" type="button">Réinitialiser</button></div>
+          <form id="scenario-form" novalidate>
+            <div class="field"><label for="validity_days">Validité du certificat <span>jours</span></label><div class="field-pair"><input type="range" min="1" max="398" step="1" value="64" data-for="validity_days" aria-label="Validité en jours"><input type="number" id="validity_days" min="1" max="398" value="64" required></div></div>
+            <div class="field"><label for="start-rule">Premier renouvellement</label><select id="start-rule"><option value="fixed">Jour fixe</option><option value="two_thirds">Aux deux tiers (arrondi supérieur)</option></select><div class="field-pair start-day"><input type="range" min="0" max="398" value="60" data-for="first_attempt" aria-label="Jour du premier essai"><input type="number" id="first_attempt" min="0" max="398" value="60" required></div></div>
+            <div class="field"><label for="failures">Échecs avant succès <span>tentatives</span></label><div class="field-pair"><input type="range" min="0" max="30" value="5" data-for="failures" aria-label="Nombre d'échecs"><input type="number" id="failures" min="0" max="30" value="5" required></div></div>
+            <div class="field"><label for="interval_hours">Intervalle entre essais <span>heures</span></label><div class="field-pair"><input type="range" min="1" max="168" value="24" data-for="interval_hours" aria-label="Intervalle en heures"><input type="number" id="interval_hours" min="1" max="168" value="24" required></div></div>
+            <div class="field"><label for="deployment_hours">Délai de déploiement <span>heures</span></label><div class="field-pair"><input type="range" min="0" max="168" value="0" data-for="deployment_hours" aria-label="Déploiement en heures"><input type="number" id="deployment_hours" min="0" max="168" value="0" required></div></div>
+            <div class="field"><label for="minimum_hours">Marge minimale <span>heures</span></label><div class="field-pair"><input type="range" min="0" max="720" value="48" data-for="minimum_hours" aria-label="Marge minimale en heures"><input type="number" id="minimum_hours" min="0" max="720" value="48" required></div></div>
+          </form>
+          <p class="form-error" id="input-error" role="alert" hidden></p>
+          <div class="control-actions"><button type="button" class="button outline full" id="import">Importer JSON</button><input id="import-file" type="file" accept=".json,application/json" hidden><button type="button" class="button outline full" id="export">Exporter JSON</button></div>
+        </div>
+        <div class="lab-results">
+          <div class="glass verdict" id="verdict" aria-live="polite">
+            <div class="verdict-top"><span class="status" id="verdict-status"><span></span> En attente</span><span class="tag" id="verdict-code">CODE CI 1</span></div>
+            <div class="verdict-main"><div><span class="muted">MARGE AU DÉPLOIEMENT</span><strong id="margin" class="metric">−24 h</strong><span id="margin-days" class="muted">Retard de 1 jour</span></div><div class="gauge" id="gauge" aria-label="Progression jusqu’à l’expiration"><div class="gauge-inner"><span id="gauge-label">J+65</span><small>MISE EN SERVICE</small></div></div></div><p id="verdict-desc" class="verdict-desc"></p>
+          </div>
+          <div class="result-cards"><div class="glass compact"><span>Premier essai</span><strong id="result-first">J+60</strong></div><div class="glass compact"><span>Premier succès</span><strong id="result-success">J+65</strong></div><div class="glass compact"><span>Échéance</span><strong id="result-expiry">J+64</strong></div></div>
+          <div class="glass timeline-card"><div class="panel-top"><h3>Chronologie du certificat</h3><button id="play" class="button small outline" type="button">▶ Rejouer</button></div><p class="muted">Dates simulées à partir de l'émission · UTC</p><div id="timeline" class="timeline" role="img"></div><div class="legend"><span><i class="legend-primary"></i> Validité</span><span><i class="legend-fail"></i> Échec</span><span><i class="legend-good"></i> Succès</span><span><i class="legend-exp"></i> Expiration</span><span><i class="legend-deploy"></i> Déploiement</span></div><p class="timeline-live" id="play-status" aria-live="polite"></p></div>
+          <div class="glass recommendation"><div class="recommend-top"><div><span class="kicker">ALTERNATIVE</span><h3>Renouveler aux deux tiers</h3></div><strong id="alternative-gain" class="good-text">+408 h</strong></div><p id="alternative-text"></p><button id="apply-alternative" type="button" class="button secondary small">Appliquer ce calendrier</button></div>
+        </div>
+      </div>
+      <div class="detail-grid">
+        <div class="glass table-panel"><div class="panel-top"><h3>Détail des tentatives</h3><span class="tag">SIMULATION</span></div><div class="table-scroll"><table><thead><tr><th>Essai</th><th>Date</th><th>Résultat</th><th>Marge si succès</th></tr></thead><tbody id="attempts"></tbody></table></div></div>
+        <div class="glass plan-panel"><div class="panel-top"><h3>Limites du calendrier</h3><button class="text-btn" id="report" type="button">Rapport JSON</button></div><dl id="limits" class="limits"></dl><p class="footnote">Chaque limite est calculée en gardant les autres paramètres constants. Un déploiement à l'heure exacte d'expiration est refusé.</p></div>
+      </div>
+      <div class="glass stress-panel"><div class="panel-top"><div><h3>Résilience aux échecs</h3><p class="muted">Marge après N échecs consécutifs pour les deux calendriers.</p></div><button id="stress-csv" class="button small outline" type="button">CSV</button></div><div class="chart-scroll"><div id="stress-chart" class="stress-chart"></div></div><div class="legend"><span><i class="legend-primary"></i> Calendrier actuel</span><span><i class="legend-good"></i> Deux tiers</span></div></div>
+    </section>
+    <section id="portfolio" class="section wrap">
+      <div class="section-heading heading-flex"><div><span class="kicker">PORTFEUILLE TLS</span><h2>Priorisez vos certificats.</h2><p>Comparez plusieurs services indépendants et ajoutez un incident commun. Les certificats à risque apparaissent en premier.</p></div><button id="add-service" class="button primary" type="button">+ Ajouter la simulation</button></div>
+      <div class="glass portfolio-panel">
+        <div class="portfolio-toolbar"><div class="portfolio-metrics"><span><strong id="portfolio-total">3</strong> services</span><span><strong class="good-text" id="portfolio-good">2</strong> conformes</span><span><strong class="danger-text" id="portfolio-bad">1</strong> à risque</span></div><div class="portfolio-actions"><label for="portfolio-stress">Stress (échecs)</label><input id="portfolio-stress" type="number" min="0" max="100" value="8"><button id="portfolio-reset" class="button small outline" type="button">Exemples</button><button id="portfolio-import" class="button small outline" type="button">Importer</button><button id="portfolio-export" class="button small outline" type="button">JSON</button><button id="portfolio-csv" class="button small outline" type="button">CSV</button><input id="portfolio-file" type="file" accept=".json,application/json" hidden></div></div>
+        <p class="form-error" id="portfolio-error" role="alert" hidden></p>
+        <div class="table-scroll"><table class="portfolio-table"><thead><tr><th>Service</th><th>Validité</th><th>Marge actuelle</th><th>Stress</th><th>Deux tiers (stress)</th><th>Verdict</th><th>Actions</th></tr></thead><tbody id="portfolio-rows"></tbody></table></div>
+        <p class="footnote">Le verdict exige que le scénario déclaré ET le stress respectent le seuil. Données de démonstration fictives.</p>
+      </div>
+    </section>
+    <section id="demo" class="section wrap">
+      <div class="section-heading"><h2>Voir RenewMargin en action.</h2><p>Une présentation vidéo expliquera le risque, la simulation et son usage en intégration continue.</p></div>
+      <div class="demo-grid"><div class="glass demo-screen" id="demo-screen"><div id="video-placeholder" class="video-placeholder"><img class="video-poster" src="assets/video-poster.webp" alt="" width="1280" height="720" loading="lazy"><div class="play-circle"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></div><strong>Vidéo NotebookLM à venir</strong><p>Emplacement prêt pour la vidéo explicative.</p><button id="video-local" class="button outline" type="button">Prévisualiser un MP4 local</button><input type="file" id="video-file" accept="video/mp4,video/webm" hidden></div><video id="demo-video" poster="assets/video-poster.webp" controls preload="metadata" playsinline hidden></video><p id="video-error" class="form-error" role="alert" hidden></p></div><div class="demo-outline"><h3>Au programme de la vidéo</h3><ol><li><b>Le problème</b><span>Le certificat arrive à expiration après plusieurs échecs.</span></li><li><b>La simulation</b><span>Comparer le départ à J+60 avec J+43.</span></li><li><b>Le portefeuille</b><span>Déceler les services exposés à un incident commun.</span></li><li><b>Le contrôle CI</b><span>Bloquer un calendrier si la marge est insuffisante.</span></li></ol></div></div>
+    </section>
+    <section id="technique" class="section wrap">
+      <div class="section-heading"><h2>Un modèle simple et reproductible.</h2><p>RenewMargin calcule des heures écoulées depuis J+0. Il s'agit d'une simulation déterministe, indépendante de l'horloge et du réseau.</p></div>
+      <div class="technical-grid"><div class="glass technical-card"><h3>Calcul de la marge</h3><div class="equation"><span>M</span> = ( D × 24 ) − ( S × 24 + F × I + T )</div><dl class="formula-def"><div><dt>D</dt><dd>Validité en jours</dd></div><div><dt>S</dt><dd>Jour de départ</dd></div><div><dt>F</dt><dd>Échecs consécutifs</dd></div><div><dt>I</dt><dd>Intervalle de reprise en heures</dd></div><div><dt>T</dt><dd>Temps de déploiement en heures</dd></div></dl><p>Le calendrier passe si <code>M ≥ max(1, seuil)</code>. Pour le départ aux deux tiers, <code>S = ceil(2D/3)</code>.</p></div><div class="glass technical-card"><h3>Exécuter le moteur Python</h3><div class="terminal"><div class="terminal-head"><span></span><span></span><span></span><button id="copy-command" class="text-btn" type="button">Copier</button></div><pre id="command">$ python -m renewmargin examples/late.json --compare --plan --attempts</pre><div id="terminal-output" class="terminal-output">ÉCHEC | Marge −24 h | Seuil 48 h</div></div><p>Exportez le scénario du simulateur pour le rejouer dans le terminal. Le code de sortie est 0 si le calendrier respecte le seuil, 1 si la marge est insuffisante, 2 si l'entrée est invalide et 3 si la sortie échoue.</p><a class="button outline small" href="https://github.com/jesser24/RenewMargin/blob/main/README.md" target="_blank" rel="noopener">Documentation GitHub</a></div></div>
+      <div class="glass architecture"><h3>Du scénario à la décision</h3><div class="pipeline"><div><b>JSON</b><small>Paramètres locaux</small></div><div class="pipe-line"></div><div><b>Moteur</b><small>Calcul des heures</small></div><div class="pipe-line"></div><div><b>Résultat</b><small>Écart et limites</small></div><div class="pipe-line"></div><div><b>CI/CD</b><small>Autoriser ou refuser</small></div></div></div>
+      <div class="faq"><details><summary>RenewMargin renouvelle-t-il réellement les certificats ?</summary><p>Non. Il modélise le calendrier et les risques. Il ne contacte aucune autorité de certification, aucun serveur ni service ACME et ne manipule aucune clé privée.</p></details><details><summary>Pourquoi 64 jours et 45 jours ?</summary><p>Ce sont des durées de simulation pour étudier l'effet de calendriers plus courts. Elles ne constituent pas une règle universelle applicable à tous les certificats.</p></details><details><summary>La simulation garantit-elle l'absence de panne ?</summary><p>Non. Elle étudie un nombre déterminé d'échecs, un intervalle constant puis un délai de déploiement. Il faut également surveiller les expirations réelles, tester les automatisations et planifier les incidents.</p></details><details><summary>Les données saisies sont-elles envoyées à un serveur ?</summary><p>Les calculs s'effectuent localement dans le navigateur. Les réglages du thème et le portefeuille peuvent rester dans le stockage local du navigateur. Les exports sont des fichiers générés localement.</p></details></div>
+    </section>
+  </main>
+  <footer class="footer"><div class="wrap footer-inner"><a class="brand" href="#accueil">Renew<span class="accent">Margin</span></a><p>Projet de Jesser Kachar · Simulations pédagogiques hors ligne</p><a href="https://github.com/jesser24/RenewMargin" target="_blank" rel="noopener">Code source sur GitHub</a></div></footer><div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
