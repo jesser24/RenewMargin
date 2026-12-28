@@ -351,9 +351,9 @@ python -m renewmargin.portfolio examples/portfolio.json --stress 8
 python -m renewmargin.portfolio examples/portfolio.json --stress 8 --format csv
 ```
 
-Voir le [guide du portefeuille](docs/portfolio.md), le [brief NotebookLM](docs/notebooklm-script.md) et les [instructions d'intégration de la vidéo](docs/video/README.md). La vidéo reste à produire et à ajouter.
+Voir le [guide du portefeuille](docs/portfolio.md),et les [instructions d'intégration de la vidéo](docs/video/README.md).
 
-Le simulateur est hébergé via [GitHub Pages](https://jesser24.github.io/RenewMargin/), depuis la branche `main` et le dossier `/docs`. Les modifications de ce dossier sont publiées automatiquement.
+Le simulateur est hébergé via [GitHub Pages](https://jesser24.github.io/RenewMargin/).
 
 Le contrôle de parité du moteur navigateur avec le moteur Python s'exécute avec Python 3.12/3.13 et Node.js :
 
