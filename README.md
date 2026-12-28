@@ -351,7 +351,7 @@ python -m renewmargin.portfolio examples/portfolio.json --stress 8
 python -m renewmargin.portfolio examples/portfolio.json --stress 8 --format csv
 ```
 
-Voir le [guide du portefeuille](docs/portfolio.md),et les [instructions d'intégration de la vidéo](docs/video/README.md).
+Voir le [guide du portefeuille](docs/portfolio.md).
 
 Le simulateur est hébergé via [GitHub Pages](https://jesser24.github.io/RenewMargin/).
 
